@@ -28,7 +28,7 @@ parser.add_argument('-b', '--batch-size', default=4096, type=int, metavar='N',
                     help='mini-batch size (default: 4096), this is the total '
                          'batch size of all GPUs on the current node when '
                          'using Data Parallel or Distributed Data Parallel')
-parser.add_argument('--loss', default='CE', type=str, metavar='Loss',
+parser.add_argument('--loss', default='MSE', type=str, metavar='Loss',
                     help='loss function')
 parser.add_argument('--opt', default='SGD', type=str, metavar='OPT',
                     help='optimizer name')
@@ -48,14 +48,6 @@ parser.add_argument('--drop', default=0., type=float,
                     help='dropout')
 parser.add_argument('--disor', default=0., type=float,
                     help='disorder')
-parser.add_argument('--gradsnorm', default=False, type=int_or_bool, metavar='N',
-                    help='compute gradients norm')
-parser.add_argument('--entanglement', default=False,
-                    help='compute mutual information')
-parser.add_argument('--delta', default=1e-2, type=float,
-                    help='differential of mutual information')
-parser.add_argument('--tc', default=None, type=None_or_int, metavar='N',
-                    help='target category')
 parser.add_argument('-p', '--print-freq', default=10, type=int, metavar='N',
                     help='print frequency (default: 10)')
 parser.add_argument('-s', '--save-freq', default=10, type=int, metavar='N',
@@ -73,10 +65,6 @@ parser.add_argument('--gpu', default=0, type=int,
 parser.add_argument('--input_size', type=int, metavar='N')
 parser.add_argument('--embedding_size', type=None_or_int)
 parser.add_argument('--hidden_size')
-parser.add_argument('--output_size', type=int,
-                    help='num_classes')
-parser.add_argument('--hermi', default=True, type=int_or_bool,
-                    help='Hermitian h')
 parser.add_argument('--diago', default=False,
                     help='Diagonal h')
 parser.add_argument('--restr', default=False,
@@ -85,40 +73,10 @@ parser.add_argument('--real', action='store_true',
                     help='All parameters are real')
 parser.add_argument('--init_bound', default=1., type=float,
                     help='Initial bound')
-parser.add_argument('--scale', action='store_true',
-                    help='True: all output > 0')
 parser.add_argument('--double', action='store_true',
                     help='dtype = float / double')
-parser.add_argument('--lars', action='store_true',
-                    help='Use LARS')
-
-# DMFT configs:
-parser.add_argument('--SC2D', action='store_true',
-                    help='self-consist at 2D ')
-parser.add_argument('--SF', action='store_true',
-                    help='single frequence self-energy at n=0 ')
 parser.add_argument('--count', default=100, type=int,
                     help='n count')
-parser.add_argument('--iota', default=1e-3, type=float,
-                    help='iota')
-parser.add_argument('--momentum', default=0., type=float,
-                    help='momentum')
-parser.add_argument('--momDisor', default=0., type=float,
-                    help='disorder of momentum')
-parser.add_argument('--maxEpoch', default=100, type=int,
-                    help='max epoch')
-parser.add_argument('--milestone', default=30, type=int,
-                    help='milestone')
-parser.add_argument('--f_filling', default=0.5, type=None_or_float,
-                    help='f electron filling')
-parser.add_argument('--d_filling', default=0.5, type=None_or_float,
-                    help='d electron filling')
-parser.add_argument('--tol_sc', default=1e-8, type=float,
-                    help='tolerance of self-consistent')
-parser.add_argument('--tol_bi', default=1e-6, type=float,
-                    help='tolerance of bisection')
-parser.add_argument('--gap', default=5., type=float,
-                    help='gap for determining the interval of the bisection')
 
 args = parser.parse_args()
 os.environ['CUDA_VISIBLE_DEVICES'] = str(args.gpu)
@@ -139,83 +97,31 @@ def main(args):
         torch.manual_seed(args.seed)
 
     args.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    if args.Net.startswith('C'): args.SF = True
-    # sanity check and reset
-    if args.loss == 'CE':
-        assert args.output_size > 1
-    elif args.loss == 'NLL':
-        assert args.output_size > 1
-        args.scale = True
-    else:
-        args.output_size = 1
-        if args.loss == 'BCEWL':
-            assert args.Net.startswith('C')
-            if not args.Net.startswith('Classical'):
-                args.scale = False
 
     args.f = open('{}/info.txt'.format(args.path), 'w')
-    args.f.write('input_size={}\tembedding_size={}\thidden_size={}\toutput_size={}\n'.format(
-        args.input_size, args.embedding_size, args.hidden_size, args.output_size))
-    args.f.write('z={}\thermi={}\tdiago={}\trestr={}\tscale={}\treal={}\tdouble={}\n'.format(
-        None, args.hermi, args.diago, args.restr, args.scale, args.real, args.double))
-    args.f.write('count={}\tiota={}\tmomentum={}\tmomDisor={}\tmaxEpoch={}\tmilestone={}\n'.format(
-        args.count, args.iota, args.momentum, args.momDisor, args.maxEpoch, args.milestone))
-    args.f.write('f_filling={}\td_filling={}\ttol_sc={}\ttol_bi={}\tgap={}\n'.format(
-        args.f_filling, args.d_filling, args.tol_sc, args.tol_bi, args.gap))
-    args.f.write('dataset={}\tdelta={}\ttc={}\tgradsnorm={}\tseed={}\n'.format(
-        args.data, args.delta, args.tc, args.gradsnorm, args.seed))
-    args.f.write('lossfunc={}\topt={}\tlr={}\tbetas={}\twd={}\tlars={}\tdevice={}\n'.format(
-        args.loss, args.opt, args.lr, args.betas, args.wd, args.lars, args.device))
+    args.f.write('input_size={}\tembedding_size={}\thidden_size={}\n'.format(
+        args.input_size, args.embedding_size, args.hidden_size))
+    args.f.write('diago={}\trestr={}\treal={}\tdouble={}\n'.format(
+        args.diago, args.restr, args.real, args.double))
+    args.f.write('count={}\n'.format(
+        args.count))
+    args.f.write('dataset={}\tseed={}\n'.format(
+        args.data, args.seed))
+    args.f.write('lossfunc={}\topt={}\tlr={}\tbetas={}\twd={}\tdevice={}\n'.format(
+        args.loss, args.opt, args.lr, args.betas, args.wd, args.device))
     args.f.write('sch={}\tgamma={}\tstep_size={}\tinit_bound={}\tdrop={}\tdisor={}\n'.format(
         args.sch, args.gamma, args.ss, args.init_bound, args.drop, args.disor))
-    args.f.write('workers={}\tepochs={}\tstart_epoch={}\tbatch_size={}\tSC2D={}\tSF={}\n'.format(
-        args.workers, args.epochs, args.start_epoch, args.batch_size, args.SC2D, args.SF))
+    args.f.write('workers={}\tepochs={}\tstart_epoch={}\tbatch_size={}\n'.format(
+        args.workers, args.epochs, args.start_epoch, args.batch_size))
     args.f.write('pretrained={}\n'.format(args.pretrained))
     args.f.write('resume={}\n\n'.format(args.resume))
     args.f.flush()
 
-    args.loss_record, args.accuracy_record = [], []
-    if args.gradsnorm:
-        args.grads_record, args.agrads_record = [], []
-        args.grads1_record, args.agrads1_record = [], []
-        args.grads2_record, args.agrads2_record = [], []
-        args.grads3_record, args.agrads3_record = [], []
-        args.grads4_record, args.agrads4_record = [], []
-        args.grads5_record, args.agrads5_record = [], []
-        args.grads6_record, args.agrads6_record = [], []
-        args.grads_1_record, args.agrads_1_record = [], []
+    args.loss_record = []
 
     main_worker(args)
 
     args.f.write('\nloss={}\n'.format(args.loss_record))
-    args.f.write('accuracy={}\n'.format(args.accuracy_record))
-    if args.gradsnorm:
-        args.f.write('grads={}\n'.format(args.grads_record))
-        args.f.write('agrads={}\n'.format(args.agrads_record))
-        args.f.write('grads1={}\n'.format(args.grads1_record))
-        args.f.write('agrads1={}\n'.format(args.agrads1_record))
-        args.f.write('grads2={}\n'.format(args.grads2_record))
-        args.f.write('agrads2={}\n'.format(args.agrads2_record))
-        args.f.write('grads3={}\n'.format(args.grads3_record))
-        args.f.write('agrads3={}\n'.format(args.agrads3_record))
-        args.f.write('grads4={}\n'.format(args.grads4_record))
-        args.f.write('agrads4={}\n'.format(args.agrads4_record))
-        args.f.write('grads5={}\n'.format(args.grads5_record))
-        args.f.write('agrads5={}\n'.format(args.agrads5_record))
-        args.f.write('grads6={}\n'.format(args.grads6_record))
-        args.f.write('agrads6={}\n'.format(args.agrads6_record))
-        args.f.write('grads_1={}\n'.format(args.grads_1_record))
-        args.f.write('agrads_1={}\n'.format(args.agrads_1_record))
-    if args.entanglement:
-        args.f.write('Iacd={}\n'.format(args.Iacd_record))
-        args.f.write('Iac={}\n'.format(args.Iac_record))
-        args.f.write('Iad={}\n'.format(args.Iad_record))
-        args.f.write('Ia_cd={}\n'.format(args.Ia_cd_record))
-        if not None in args.index:
-            args.f.write('Ibcd={}\n'.format(args.Ibcd_record))
-            args.f.write('Ibc={}\n'.format(args.Ibc_record))
-            args.f.write('Ibd={}\n'.format(args.Ibd_record))
-            args.f.write('Ib_cd={}\n'.format(args.Ib_cd_record))
 
     args.f.close()
 
@@ -223,8 +129,6 @@ def main(args):
 def main_worker(args):
     global best_acc1
     print("Use GPU: {} for training".format(args.gpu))
-    scf = DMFT(args.count, args.iota, args.momentum, args.momDisor, args.maxEpoch, args.milestone, args.f_filling,
-               args.d_filling, args.tol_sc, args.tol_bi, args.gap, args.device, args.double)
 
     # create model
     Net = args.Net[:args.Net.index('_')]
