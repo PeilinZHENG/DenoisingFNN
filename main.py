@@ -6,7 +6,7 @@ import torch.nn as nn
 import torch.optim
 
 from utils import *
-from fnn import Network
+from fnn import FNN
 
 warnings.filterwarnings('ignore')
 
@@ -14,8 +14,6 @@ warnings.filterwarnings('ignore')
 parser = argparse.ArgumentParser(description="FNN")
 parser.add_argument('-t', '--threads', default=8, type=int, metavar='N',
                     help='number of threads (default: 8)')
-parser.add_argument('--Net', metavar='NET',
-                    help="name of the model which will be trained")
 parser.add_argument('--data', metavar='DIR',
                     help='dataset name')
 parser.add_argument('-j', '--workers', default=32, type=int, metavar='N',
@@ -28,8 +26,6 @@ parser.add_argument('-b', '--batch-size', default=4096, type=int, metavar='N',
                     help='mini-batch size (default: 4096), this is the total '
                          'batch size of all GPUs on the current node when '
                          'using Data Parallel or Distributed Data Parallel')
-parser.add_argument('--loss', default='MSE', type=str, metavar='Loss',
-                    help='loss function')
 parser.add_argument('--opt', default='SGD', type=str, metavar='OPT',
                     help='optimizer name')
 parser.add_argument('--lr', default=0.1, type=float,
@@ -62,8 +58,10 @@ parser.add_argument('--gpu', default=0, type=int,
                     help='GPU id to use.')
 
 # additional configs:
+parser.add_argument('--count', default=100, type=int,
+                    help='z count')
+parser.add_argument('--num_layers', type=int, metavar='N')
 parser.add_argument('--input_size', type=int, metavar='N')
-parser.add_argument('--embedding_size', type=None_or_int)
 parser.add_argument('--hidden_size')
 parser.add_argument('--diago', default=False,
                     help='Diagonal h')
@@ -75,8 +73,7 @@ parser.add_argument('--init_bound', default=1., type=float,
                     help='Initial bound')
 parser.add_argument('--double', action='store_true',
                     help='dtype = float / double')
-parser.add_argument('--count', default=100, type=int,
-                    help='n count')
+
 
 args = parser.parse_args()
 os.environ['CUDA_VISIBLE_DEVICES'] = str(args.gpu)
@@ -131,19 +128,12 @@ def main_worker(args):
     print("Use GPU: {} for training".format(args.gpu))
 
     # create model
-    Net = args.Net[:args.Net.index('_')]
-    model = Network(Net, args.input_size, args.output_size, args.embedding_size, args.hidden_size, None, args.hermi,
-                    args.diago, args.restr, args.real, args.init_bound, args.scale, args.drop, args.disor, args.double)
+    z = torch.arange(args.count)
+    model = FNN(z, args.num_layers, args.input_size, args.hidden_size, True, args.diago, args.restr, args.real,
+                args.init_bound, args.drop, args.disor, args.double)
     print(model)
     args.f.write('{}\n\n'.format(model))
     args.f.flush()
-
-    if args.entanglement:
-        args.embedding_size, args.hidden_size = emb_hid_size_wrapper(model)
-        args.index = getIndex(args.input_size, args.embedding_size, args.hidden_size, args.output_size, args.tc)
-        args.Iacd_record, args.Iac_record, args.Iad_record, args.Ia_cd_record = [], [], [], []
-        if not None in args.index:
-            args.Ibcd_record, args.Ibc_record, args.Ibd_record, args.Ib_cd_record = [], [], [], []
 
     # load from pre-trained, before DistributedDataParallel constructor
     if args.pretrained:
@@ -163,24 +153,10 @@ def main_worker(args):
     model = model.to(args.device)
 
     # define loss function (criterion) and optimizer
-    if args.loss == 'NLL':
-        criterion = nn.NLLLoss().to(args.device)
-    elif args.loss == 'CE':
-        criterion = nn.CrossEntropyLoss().to(args.device)
-    elif args.loss == 'BCE':
-        criterion = nn.BCELoss().to(args.device)
-    elif args.loss == 'BCEWL':
-        criterion = nn.BCEWithLogitsLoss().to(args.device)
-    else:
-        raise NameError('Wrong Loss Function')
+    criterion = nn.MSELoss().to(args.device)
 
     optimizer = Optimizer(args.opt, model.parameters(), lr=init_lr, weight_decay=args.wd, betas=args.betas)
-    if args.lars:
-        print("=> use LARS optimizer.")
-        from apex.parallel.LARC import LARC
-        optimizer = LARC(optimizer=optimizer, trust_coefficient=.001, clip=False)
-    else:
-        scheduler = Scheduler(args.sch, optimizer, gamma=args.gamma, step_size=args.ss)
+    scheduler = Scheduler(args.sch, optimizer, gamma=args.gamma, step_size=args.ss)
 
     # optionally resume from a checkpoint
     if args.resume:
@@ -207,15 +183,8 @@ def main_worker(args):
     vallabels = torch.load('datasets/{}/test/labels.pt'.format(args.data))
     if args.double:
         traindata, valdata = traindata.type(torch.complex128), valdata.type(torch.complex128)
-    if args.Net.endswith('-'):
-        trainlabels = 1 - trainlabels
-        vallabels = 1 - vallabels
-    if args.SC2D:
-        tra_ds = LoadFKHamDatawithSE(traindata, trainlabels, torch.load('datasets/{}/train/SE.pt'.format(args.data)))
-        val_ds = LoadFKHamDatawithSE(valdata, vallabels, torch.load('datasets/{}/test/SE.pt'.format(args.data)))
-    else:
-        tra_ds = LoadFKHamData(traindata, trainlabels, SEinit(len(traindata), scf, args.input_size))
-        val_ds = LoadFKHamData(valdata, vallabels, SEinit(len(valdata), scf, args.input_size))
+    tra_ds = LoadFKHamData(traindata, trainlabels, SEinit(len(traindata), scf, args.input_size))
+    val_ds = LoadFKHamData(valdata, vallabels, SEinit(len(valdata), scf, args.input_size))
     tra_ldr = DataLoader(tra_ds, batch_size=args.batch_size, shuffle=True, num_workers=args.workers, pin_memory=True)
     val_ldr = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=args.workers, pin_memory=True)
     temp = 'tra_ds:{}\ttra_ldr:{}\tval_ds:{}\tval_ldr:{}'.format(len(tra_ds), len(tra_ldr), len(val_ds), len(val_ldr))
@@ -231,10 +200,10 @@ def main_worker(args):
             scheduler.step()
 
         # train for one epoch
-        train(tra_ldr, model, criterion, optimizer, scf, epoch, args)
+        train(tra_ldr, model, criterion, optimizer, epoch, args)
 
         # evaluate on validation set
-        acc1 = validate(val_ldr, model, criterion, scf, args)
+        acc1 = validate(val_ldr, model, criterion, args)
 
         # remember best acc@1 and save checkpoint
         is_best = acc1 >= best_acc1
@@ -257,157 +226,41 @@ def main_worker(args):
             }, False, '{}/checkpoint_{:04d}.pth.tar'.format(args.path, epoch), args)
 
 
-def SEinit(length, scf, size):
-    return 0.01 * (2. * torch.rand((length, scf.count, size)).type(scf.iomega0.dtype) - 1.)
-
-
-def train(tra_ldr, model, criterion, optimizer, scf, epoch, args):
+def train(tra_ldr, model, criterion, optimizer, epoch, args):
     batch_time = AverageMeter('Time', ':6.3f')
     losses = AverageMeter('Loss', ':.4e')
     top1 = AverageMeter('Acc@1', ':6.2f')
     items = [batch_time, losses, top1]
-    if args.gradsnorm:
-        grads = AverageMeter('Grad', ':.4e')
-        agrads = AverageMeter('AGrad', ':.4e')
-        grads1 = AverageMeter('Grad1', ':.4e')
-        agrads1 = AverageMeter('AGrad1', ':.4e')
-        grads2 = AverageMeter('Grad2', ':.4e')
-        agrads2 = AverageMeter('AGrad2', ':.4e')
-        grads3 = AverageMeter('Grad3', ':.4e')
-        agrads3 = AverageMeter('AGrad3', ':.4e')
-        grads4 = AverageMeter('Grad4', ':.4e')
-        agrads4 = AverageMeter('AGrad4', ':.4e')
-        grads5 = AverageMeter('Grad5', ':.4e')
-        agrads5 = AverageMeter('AGrad5', ':.4e')
-        grads6 = AverageMeter('Grad6', ':.4e')
-        agrads6 = AverageMeter('AGrad6', ':.4e')
-        grads_1 = AverageMeter('Grad-1', ':.4e')
-        agrads_1 = AverageMeter('AGrad-1', ':.4e')
-        items += [grads, agrads, agrads1, agrads2, agrads_1]
-    if args.entanglement:
-        Iac = AverageMeter('Iac', ':.4e')
-        if args.full:
-            Iacd = AverageMeter('Iacd', ':.4e')
-            Iad = AverageMeter('Iad', ':.4e')
-            Ia_cd = AverageMeter('Ia_cd', ':.4e')
-            items += [Iacd, Iac, Iad, Ia_cd]
-        else:
-            items += [Iac]
-        if not None in args.index:
-            Ibc = AverageMeter('Ibc', ':.4e')
-            if args.full:
-                Ibcd = AverageMeter('Ibcd', ':.4e')
-                Ibd = AverageMeter('Ibd', ':.4e')
-                Ib_cd = AverageMeter('Ib_cd', ':.4e')
-                items += [Ibcd, Ibc, Ibd, Ib_cd]
-            else:
-                items += [Ibc]
     progress = ProgressMeter(len(tra_ldr), items, prefix="Epoch: [{}]".format(epoch))
 
     # switch to train mode
     model.train()
+
     end = time.time()
-    for i, pkg in enumerate(tra_ldr):
-        H0 = pkg[0].to(args.device, non_blocking=True)
-        target = classes(pkg[-1][:, -1], args.output_size, 2, args.double).to(device=args.device, non_blocking=True)
-        bz = H0.size(0)
-        if args.SC2D: # H0: (bz, scf.count, size, size)
-            if args.SF:
-                H0 = H0[:, args.count:args.count + 1]  # (bz, 1, size, size)
-                model.z = pkg[1][:, 0].to(device=args.device, dtype=scf.iomega0.dtype, non_blocking=True) * \
-                          scf.iomega0[0, args.count]   # (bz,)
-            else:
-                model.z = (pkg[1][:, :1].to(device=args.device, dtype=scf.iomega0.dtype, non_blocking=True) @
-                           scf.iomega0).unsqueeze(-1)  # (bz, scf.count, 1)
-        else:  # H0: (bz, 1, size, size)
-            SE = scf(pkg[-1][:, 1].to(args.device, non_blocking=True), H0,
-                     pkg[-1][:, 0].to(args.device, non_blocking=True), model=model,
-                     SEinit=pkg[1].to(args.device, non_blocking=True))  # (bz, scf.count, size)
-            tra_ldr.dataset.SEinit[pkg[2]] = SE.cpu()
-            if args.SF:
-                SE = SE[:, args.count:args.count + 1]  # (bz, 1, size)
-                if model.z.size(0) != bz:
-                    model.z = pkg[-1][:, 1].to(device=args.device, dtype=scf.iomega0.dtype, non_blocking=True) * \
-                              scf.iomega0[0, args.count]  # (bz,)
-                else:
-                    model.z = model.z[:, args.count, 0]  # (bz,)
-            elif model.z.size(0) != bz:
-                model.z = (pkg[-1][:, 1:2].to(device=args.device, dtype=scf.iomega0.dtype, non_blocking=True) @
-                           scf.iomega0).unsqueeze(-1)  # (bz, scf.count, 1)
-            H0 = H0 + torch.diag_embed(SE)  # (bz, 1 / scf.count, size, size)
+    for i, (images, target) in enumerate(tra_ldr):
+        if not args.fixz:
+            model.z = target[1].to(args.device, non_blocking=True)
+            target = target[0]
+        target = classes(target, args.output_size, args.origin_classes, args.double)
+
+        images = images.to(args.device, non_blocking=True)
+        target = target.to(args.device, non_blocking=True)
 
         # compute output
-        output = model(H0)
+        output = model(images)
         # print(output[0])
         output = LossPrepro(output, args.loss, args.scale)
         loss = criterion(output, target)
 
-        if args.entanglement and i % args.print_freq == 0:
-            if args.tc is None:
-                He = H0.cpu()
-            else:
-                index = torch.nonzero(target == args.tc, as_tuple=True)
-                if len(index[0]) > 0:
-                    He = H0[index].cpu()
-            try:
-                Ia, Ib = computeI(model, args.input_size, He, args.index, args.entanglement, args.delta,
-                                  double=args.double, full=args.full)
-                Ia = torch.mean(Ia, dim=1).numpy()
-                if args.full:
-                    Iacd.update(Ia[0], bz)
-                    Iac.update(Ia[1], bz)
-                    Iad.update(Ia[2], bz)
-                    Ia_cd.update(Ia[3], bz)
-                else:
-                    Iac.update(Ia[0], bz)
-                if Ib is not None:
-                    Ib = torch.mean(Ib, dim=1).numpy()
-                    if args.full:
-                        Ibcd.update(Ib[0], bz)
-                        Ibc.update(Ib[1], bz)
-                        Ibd.update(Ib[2], bz)
-                        Ib_cd.update(Ib[3], bz)
-                    else:
-                        Ibc.update(Ib[0], bz)
-            except NameError:
-                pass
-
         # measure accuracy and record loss
         acc1 = accuracy(output, target, topk=(1,))
-        losses.update(loss.item(), bz)
-        top1.update(acc1[0], bz)
+        losses.update(loss.item(), images.size(0))
+        top1.update(acc1[0], images.size(0))
 
         # compute gradient and do SGD step
         optimizer.zero_grad()
         loss.backward()
-        if args.gradsnorm:
-            total_norm, avg_norm = compute_grads(model, order=args.gradsnorm)
-            grads.update(total_norm, bz)
-            agrads.update(avg_norm, bz)
-            total_norm, avg_norm = compute_grads(model.pre, order=args.gradsnorm)
-            grads1.update(total_norm, bz)
-            agrads1.update(avg_norm, bz)
-            total_norm, avg_norm = compute_grads(model.emb, order=args.gradsnorm)
-            grads2.update(total_norm, bz)
-            agrads2.update(avg_norm, bz)
-            if (not args.Net.startswith('Naive')) and (not args.Net.startswith('CNaive')):
-                total_norm, avg_norm = compute_grads(model.fc1, order=args.gradsnorm)
-                grads3.update(total_norm, bz)
-                agrads3.update(avg_norm, bz)
-                total_norm, avg_norm = compute_grads(model.fc2, order=args.gradsnorm)
-                grads4.update(total_norm, bz)
-                agrads4.update(avg_norm, bz)
-            if args.Net.startswith('Median') or args.Net.startswith('CMedian'):
-                total_norm, avg_norm = compute_grads(model.fc3, order=args.gradsnorm)
-                grads5.update(total_norm, bz)
-                agrads5.update(avg_norm, bz)
-                total_norm, avg_norm = compute_grads(model.fc4, order=args.gradsnorm)
-                grads6.update(total_norm, bz)
-                agrads6.update(avg_norm, bz)
-            total_norm, avg_norm = compute_grads(model.out, order=args.gradsnorm)
-            grads_1.update(total_norm, bz)
-            agrads_1.update(avg_norm, bz)
-        if 'no' not in args.Net: nn.utils.clip_grad_norm_(model.parameters(), 10.)
+        nn.utils.clip_grad_norm_(model.parameters(), 10.)
         optimizer.step()
 
         # measure elapsed time
@@ -418,46 +271,9 @@ def train(tra_ldr, model, criterion, optimizer, scf, epoch, args):
             progress.display(i, args)
 
     args.loss_record.append(float('{:.4e}'.format(losses.avg)))
-    if args.gradsnorm:
-        args.grads_record.append(float('{:.4e}'.format(grads.avg)))
-        args.agrads_record.append(float('{:.4e}'.format(agrads.avg)))
-        args.grads1_record.append(float('{:.4e}'.format(grads1.avg)))
-        args.agrads1_record.append(float('{:.4e}'.format(agrads1.avg)))
-        args.grads2_record.append(float('{:.4e}'.format(grads2.avg)))
-        args.agrads2_record.append(float('{:.4e}'.format(agrads2.avg)))
-        args.grads3_record.append(float('{:.4e}'.format(grads3.avg)))
-        args.agrads3_record.append(float('{:.4e}'.format(agrads3.avg)))
-        args.grads4_record.append(float('{:.4e}'.format(grads4.avg)))
-        args.agrads4_record.append(float('{:.4e}'.format(agrads4.avg)))
-        args.grads5_record.append(float('{:.4e}'.format(grads5.avg)))
-        args.agrads5_record.append(float('{:.4e}'.format(agrads5.avg)))
-        args.grads6_record.append(float('{:.4e}'.format(grads6.avg)))
-        args.agrads6_record.append(float('{:.4e}'.format(agrads6.avg)))
-        args.grads_1_record.append(float('{:.4e}'.format(grads_1.avg)))
-        args.agrads_1_record.append(float('{:.4e}'.format(agrads_1.avg)))
-    if args.entanglement:
-        args.Iac_record.append(float('{:.4e}'.format(Iac.avg)))
-        if args.full:
-            args.Iacd_record.append(float('{:.4e}'.format(Iacd.avg)))
-            args.Iad_record.append(float('{:.4e}'.format(Iad.avg)))
-            args.Ia_cd_record.append(float('{:.4e}'.format(Ia_cd.avg)))
-        else:
-            args.Iacd_record.append(0.)
-            args.Iad_record.append(0.)
-            args.Ia_cd_record.append(0.)
-        if not None in args.index:
-            args.Ibc_record.append(float('{:.4e}'.format(Ibc.avg)))
-            if args.full:
-                args.Ibcd_record.append(float('{:.4e}'.format(Ibcd.avg)))
-                args.Ibd_record.append(float('{:.4e}'.format(Ibd.avg)))
-                args.Ib_cd_record.append(float('{:.4e}'.format(Ib_cd.avg)))
-            else:
-                args.Ibcd_record.append(0.)
-                args.Ibd_record.append(0.)
-                args.Ib_cd_record.append(0.)
 
 
-def validate(val_ldr, model, criterion, scf, args):
+def validate(val_ldr, model, criterion, args):
     batch_time = AverageMeter('Time', ':6.3f')
     losses = AverageMeter('Loss', ':.4e')
     top1 = AverageMeter('Acc@1', ':6.2f')
@@ -468,46 +284,30 @@ def validate(val_ldr, model, criterion, scf, args):
 
     # switch to evaluate mode
     model.eval()
+
     with torch.no_grad():
         end = time.time()
-        for i, pkg in enumerate(val_ldr):
-            H0 = pkg[0].to(args.device, non_blocking=True)
-            target = classes(pkg[-1][:, -1], args.output_size, 2, args.double).to(device=args.device, non_blocking=True)
-            bz = H0.size(0)
-            if args.SC2D:  # H0: (bz, scf.count, size, size)
-                if args.SF:
-                    H0 = H0[:, args.count:args.count + 1]  # (bz, 1, size, size)
-                    model.z = pkg[1][:, 0].to(device=args.device, dtype=scf.iomega0.dtype, non_blocking=True) * \
-                              scf.iomega0[0, args.count]   # (bz,)
-                else:
-                    model.z = (pkg[1][:, :1].to(device=args.device, dtype=scf.iomega0.dtype, non_blocking=True) @
-                               scf.iomega0).unsqueeze(-1)  # (bz, scf.count, 1)
-            else:  # H0: (bz, 1, size, size)
-                SE = scf(pkg[-1][:, 1].to(args.device, non_blocking=True), H0,
-                         pkg[-1][:, 0].to(args.device, non_blocking=True), model=model,
-                         SEinit=pkg[1].to(args.device, non_blocking=True))  # (bz, scf.count, size)
-                val_ldr.dataset.SEinit[pkg[2]] = SE.cpu()
-                if args.SF:
-                    SE = SE[:, args.count:args.count + 1]  # (bz, 1, size, size)
-                    if model.z.size(0) != bz:
-                        model.z = pkg[-1][:, 1].to(device=args.device, dtype=scf.iomega0.dtype, non_blocking=True) * \
-                                  scf.iomega0[0, args.count]   # (bz,)
-                    else:
-                        model.z = model.z[:, args.count, 0]  # (bz,)
-                elif model.z.size(0) != bz:
-                    model.z = (pkg[-1][:, 1:2].to(device=args.device, dtype=scf.iomega0.dtype, non_blocking=True) @
-                               scf.iomega0).unsqueeze(-1)  # (bz, scf.count, 1)
-                H0 = H0 + torch.diag_embed(SE)  # (bz, scf.count, size, size)
+        for i, (images, target) in enumerate(val_ldr):
+            if not args.fixz:
+                model.z = target[1].to(args.device, non_blocking=True)
+                target = target[0]
+            if args.data.endswith('MNIST'):
+                images = image2G(images, args.input_size, args.adj, z=model.z.cpu() if args.Net.endswith('-') else None,
+                                 double=args.double)
+            target = classes(target, args.output_size, args.origin_classes, args.double)
+
+            images = images.to(args.device, non_blocking=True)
+            target = target.to(args.device, non_blocking=True)
 
             # compute output
-            output = model(H0)
+            output = model(images)
             output = LossPrepro(output, args.loss, args.scale)
             loss = criterion(output, target)
 
             # measure accuracy and record loss
             acc1 = accuracy(output, target, topk=(1,))
-            losses.update(loss.item(), bz)
-            top1.update(acc1[0], bz)
+            losses.update(loss.item(), images.size(0))
+            top1.update(acc1[0], images.size(0))
 
             # measure elapsed time
             batch_time.update(time.time() - end)
@@ -558,6 +358,5 @@ if __name__ == '__main__':
     args.path = path
 
     main(args)
-
 
 
