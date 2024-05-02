@@ -1,121 +1,45 @@
 import torch, math
 import torch.nn as nn
 import torch.nn.functional as F
-from typing import Union, Optional
-
-
-def Network(Net, input_size, output_size=2, embedding_size: Union[int, None] = 100,
-            hidden_size: Union[int, tuple, None] = 64, z: Union[complex, None] = 1e-3j, hermi: Union[bool, int] = True,
-            diago: Union[bool, int, tuple] = False, restr: Union[bool, int, tuple] = False, real: bool = False,
-            init_bound: float = 1., scale: bool = True, drop: float = 0., sigma: float = 0., double: bool = False):
-    if Net == 'Naive':
-        return Naive(input_size, output_size, embedding_size, hidden_size, z, hermi, diago, restr, real, init_bound,
-                     drop, sigma, double)
-    elif Net == 'Simple':
-        return Simple(input_size, output_size, embedding_size, hidden_size, z, hermi, diago, restr, real, init_bound,
-                      drop, sigma, double)
-    elif Net == 'Median':
-        return Median(input_size, output_size, embedding_size, hidden_size, z, hermi, diago, restr, real, init_bound,
-                      drop, sigma, double)
-    else:
-        raise NameError('Wrong Net Type')
+from typing import Union
 
 
 class Abstract(nn.Module):
-    def __init__(self):
-        super(Abstract, self).__init__()
+    def __init__(self, z: torch.Tensor):
+        super(Abstract, self).__init__(z)
+        self.register_buffer('z', z)   # (count,)
 
-    def parameters_wrapper(self, hidden_size, diago, restr, length):
-        if type(hidden_size) is not tuple:
-            hidden_size = [hidden_size] * (length - 2)
+    def parameters_wrapper(self, hidden_size, output_size, diago, restr, length):
+        if type(hidden_size) is tuple:
+            hidden_size = [*hidden_size, output_size]
+        else:
+            hidden_size = [hidden_size] * (length - 1) + [output_size]
         if type(diago) is not tuple:
             diago = [diago] * length
-        if type(restr) is not tuple or len(restr) == 3:
-            restr = [restr] * (length - 1)
+        if type(restr) is not tuple or (None in hidden_size and all(not isinstance(i, tuple) for i in restr)):
+            restr = [restr] * length
         return hidden_size, diago, restr
 
     def extra_repr(self) -> str:
-        return 'z_count={:.3e}'.format(self.z.shape[0])
-
-    def z_wrapper(self, z, size):
-        if z.dim() == 0:
-            return z * torch.eye(size, device=z.device)
-        elif z.dim() == 1:  # (bz,)
-            return torch.diag_embed(z[:, None, None].tile(1, 1, size))
-        elif z.dim() == 2:  # (count, 1)
-            return torch.diag_embed(z.tile(1, size))
-        elif z.dim() == 3:  # (bz, count, 1)
-            return torch.diag_embed(z.tile(1, 1, size))
-        else:
-            raise RuntimeError('Wrong dim of z')
+        return 'z_count={}'.format(self.z.shape[0])
 
 
-class Naive(Abstract):
-    def __init__(self, input_size, output_size=10, embedding_size: Union[int, None] = 100,
-                 hidden_size: Union[int, None] = 64, z: Union[complex, None] = 1e-3j, hermi: Union[bool, int] = True,
-                 diago: Union[bool, int, tuple] = False, restr: Union[bool, int, tuple] = False, real: bool = False,
-                 init_bound: float = 1., drop: float = 0., sigma: float = 0.,
-                 double: bool = False):
-        super(Naive, self).__init__()
-        hidden_size, diago, restr = self.parameters_wrapper(hidden_size, diago, restr, 3)
-        self.pre = GLinear(input_size, embedding_size, hermi, diago[0], restr[0], real, drop, sigma, init_bound, double)
-        self.emb = GLinear(self.pre.size, hidden_size[0], hermi, diago[1], restr[1], real, drop, sigma, init_bound, double)
-        self.out = GLinear(self.emb.size, output_size, hermi, diago[2], False, real, drop, sigma, init_bound, double)
+class FNN(Abstract):
+    def __init__(self, z: torch.Tensor, num_layers: int, input_size: int, hidden_size: Union[int, tuple, None] = None,
+                 hermi: bool = True, diago: Union[bool, int, tuple] = False, restr: Union[bool, int, tuple] = False,
+                 real: bool = False, init_bound: float = 1., drop: float = 0., sigma: float = 0., double: bool = False):
+        super(FNN, self).__init__(z)
+        hidden_size, diago, restr = self.parameters_wrapper(hidden_size, input_size, diago, restr, num_layers)
+
+        self.layers = nn.ModuleList()
+        s = input_size
+        for hs, d, r in zip(hidden_size, diago, restr):
+            self.layers.append(GLayer(s, hs, hermi, d, r, real, drop, sigma, init_bound, double))
+            s = self.layers[-1].size
 
     def forward(self, g):
-        g = self.pre(g, self.z).inverse()
-        g = self.emb(g, self.z).inverse()
-        g = self.out(g, self.z).inverse()
-        return g
-
-
-class Simple(Abstract):
-    def __init__(self, input_size, output_size=10, embedding_size: Union[int, None] = 100,
-                 hidden_size: Union[int, tuple, None] = 64, z: Union[complex, None] = 1e-3j,
-                 hermi: Union[bool, int] = True, diago: Union[bool, int, tuple] = False,
-                 restr: Union[bool, int, tuple] = False, real: bool = False, init_bound: float = 1.,
-                 scale: bool = False, drop: float = 0., sigma: float = 0., double: bool = False):
-        super(Simple, self).__init__(z, scale)
-        hidden_size, diago, restr = self.parameters_wrapper(hidden_size, diago, restr, 5)
-        self.pre = GLinear(input_size, embedding_size, hermi, diago[0], restr[0], real, drop, sigma, init_bound, double)
-        self.emb = GLinear(self.pre.size, hidden_size[0], hermi, diago[1], restr[1], real, drop, sigma, init_bound, double)
-        self.fc1 = GLinear(self.emb.size, hidden_size[1], hermi, diago[2], restr[2], real, drop, sigma, init_bound, double)
-        self.fc2 = GLinear(self.fc1.size, hidden_size[2], hermi, diago[3], restr[3], real, drop, sigma, init_bound, double)
-        self.out = GLinear(self.fc2.size, output_size, hermi, diago[4], False, real, drop, sigma, init_bound, double)
-
-    def forward(self, g):
-        g = self.pre(g, self.z).inverse()
-        g = self.emb(g, self.z).inverse()
-        g = self.fc1(g, self.z).inverse()
-        g = self.fc2(g, self.z).inverse()
-        g = self.out(g, self.z).inverse()
-        return g
-
-
-class Median(Abstract):
-    def __init__(self, input_size, output_size=10, embedding_size: Union[int, None] = 100,
-                 hidden_size: Union[int, tuple, None] = 64, z: Union[complex, None] = 1e-3j,
-                 hermi: Union[bool, int] = True, diago: Union[bool, int, tuple] = False,
-                 restr: Union[bool, int, tuple] = False, real: bool = False, init_bound: float = 1.,
-                 scale: bool = False, drop: float = 0., sigma: float = 0., double: bool = False):
-        super(Median, self).__init__(z, scale)
-        hidden_size, diago, restr = self.parameters_wrapper(hidden_size, diago, restr, 7)
-        self.pre = GLinear(input_size, embedding_size, hermi, diago[0], restr[0], real, drop, sigma, init_bound, double)
-        self.emb = GLinear(self.pre.size, hidden_size[0], hermi, diago[1], restr[1], real, drop, sigma, init_bound, double)
-        self.fc1 = GLinear(self.emb.size, hidden_size[1], hermi, diago[2], restr[2], real, drop, sigma, init_bound, double)
-        self.fc2 = GLinear(self.fc1.size, hidden_size[2], hermi, diago[3], restr[3], real, drop, sigma, init_bound, double)
-        self.fc3 = GLinear(self.fc2.size, hidden_size[3], hermi, diago[4], restr[4], real, drop, sigma, init_bound, double)
-        self.fc4 = GLinear(self.fc3.size, hidden_size[4], hermi, diago[5], restr[5], real, drop, sigma, init_bound, double)
-        self.out = GLinear(self.fc4.size, output_size, hermi, diago[6], False, real, drop, sigma, init_bound, double)
-
-    def forward(self, g):
-        g = self.pre(g, self.z).inverse()
-        g = self.emb(g, self.z).inverse()
-        g = self.fc1(g, self.z).inverse()
-        g = self.fc2(g, self.z).inverse()
-        g = self.fc3(g, self.z).inverse()
-        g = self.fc4(g, self.z).inverse()
-        g = self.out(g, self.z).inverse()
+        for f in self.layers:
+            g = f(g, self.z)
         return g
 
 
@@ -126,16 +50,21 @@ class Median(Abstract):
 Basic Layers: Gloc
 '''
 
-class GLinear(nn.Module):
-    def __init__(self, input_size, output_size: Union[int, None]=None, hermi: Union[bool, int] = True,
+class GLayer(nn.Module):
+    def __init__(self, input_size, output_size: Union[int, None] = None, hermi: bool = True,
                  diago: Union[bool, int] = False, restr: Union[bool, int, tuple] = False, real: bool = False,
                  drop: float = 0., sigma: float = 0., init_bound: float = 1., double: bool = False):
         '''
-        :param hermi: True, False, 0: naive hermi
-        :param diago: True, False, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
-        :param restr: False/0: fc, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
+        :param hermi: True: hermitian Hamiltonian, False
+        :param diago: True: diagonal intralayer, False: fc, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
+        :param restr: False: fc interlayer, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN, tuple: (restr, kernel_size, stride)
+        :param real: True: real parameters, False
+        :param drop: dropout ratio
+        :param sigma: local disorder strength
+        :param init_bound: initial bound of parameters
+        :param double: True: complex128, False:complex64
         '''
-        super(GLinear, self).__init__()
+        super(GLayer, self).__init__()
         self.register_buffer('probs', torch.clamp(torch.tensor(1 - drop, dtype=torch.float32), min=0, max=1))
         self.sigma = abs(sigma)
         if output_size is None:
@@ -298,8 +227,6 @@ class GLinear(nn.Module):
         # nn.init.zeros_(self.h)
 
     def sanity_check(self):
-        if type(self.hermi) is not bool:
-            assert self.hermi == 0
         if type(self.diago) is not bool:
             assert self.diago in (1, 2, 3, 4)
         if type(self.restr) is bool:
@@ -374,16 +301,7 @@ class GLinear(nn.Module):
             return self.t.type(self.cdtype)
 
     def z_bias(self, z):
-        if z.dim() == 0:
-            return z * torch.eye(self.size, device=z.device)
-        elif z.dim() == 1:   # (bz,)
-            return torch.diag_embed(z[:, None, None].tile(1, 1, self.size))
-        elif z.dim() == 2:   # (count, 1)
-            return torch.diag_embed(z.tile(1, self.size))
-        elif z.dim() == 3:   # (bz, count, 1)
-            return torch.diag_embed(z.tile(1, 1, self.size))
-        else:
-            raise RuntimeError('Wrong dim of z')
+        return torch.diag_embed(z[:, None].tile(1, self.size))   # (count, size, size)
 
     def h_bias(self):
         if self.diago:
@@ -397,10 +315,7 @@ class GLinear(nn.Module):
             b = b + b.mH
         else:
             b = self.h.type(self.cdtype)
-        if self.hermi == 0:
-            return b + b.mH
-        else:
-            return b
+        return b
 
     def train_wrap(self, tw, hb):
         if self.training:
@@ -414,16 +329,15 @@ class GLinear(nn.Module):
 
     def forward(self, g, z):
         tw, hb = self.train_wrap(self.t_weight(), self.h_bias())
-        return self.z_bias(z) - hb - tw.mH @ g @ tw
+        return torch.linalg.inv(self.z_bias(z) - hb - tw.mH @ g @ tw)
 
     def extra_repr(self) -> str:
         try:
-            return 'input_size={}, output_size={}, restr=({},{},{}), diago={}, hermi={}, dropout={:.3e}, disorder=(0, {:.3e}), dtype={}'.format(
-                self.fan_in, self.size, self.restr, self.kernel_size, self.stride, self.diago, self.hermi, self.dropout,
-                self.disorder[1], self.dtype)
+            restr_str = f'({self.restr},{self.kernel_size},{self.stride})'
         except AttributeError:
-            return 'input_size={}, output_size={}, restr={}, diago={}, hermi={}, dropout={:.3e}, disorder=(0, {:.3e}), dtype={}'.format(
-                self.fan_in, self.size, self.restr, self.diago, self.hermi, self.dropout, self.disorder[1], self.dtype)
+            restr_str = f'{self.restr}'
+        return 'input_size={}, output_size={}, restr={}, diago={}, hermi={}, dropout={:.3e}, disorder=(0, {:.3e}), dtype={}'.format(
+            self.fan_in, self.size, restr_str, self.diago, self.hermi, self.dropout, self.disorder[1], self.dtype)
 
     @property
     def dropout(self):
