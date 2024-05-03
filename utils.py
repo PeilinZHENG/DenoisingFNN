@@ -97,8 +97,8 @@ def singleScheduler(sch, optimizer, base_lr=1e-3, max_lr=1., gamma=1., factor=0.
         raise NameError('Wrong lr_Scheduler Type')
 
 
-class LoadClaData(Dataset):
-    def __init__(self, dataload, labels):
+class LoadData(Dataset):
+    def __init__(self, dataload):
         self.dataload = dataload
 
     def __getitem__(self, index):
@@ -331,42 +331,8 @@ def adjust_learning_rate(optimizer, init_lr, epoch, args):
         param_group['lr'] = cur_lr
 
 
-def accuracy(output, target, topk=(1,)):
-    """Computes the accuracy over the k top predictions for the specified values of k"""
-    with torch.no_grad():
-        maxk = max(topk)
-        if output.dim() == 1:
-            assert maxk == 1
-            output = torch.vstack((1 - output, output)).t()
-            target = target.long()
-
-        batch_size = target.size(0)
-
-        _, pred = output.topk(maxk, 1, True, True)
-        pred = pred.t()
-        correct = pred.eq(target.view(1, -1).expand_as(pred))
-
-        res = []
-        for k in topk:
-            correct_k = correct[:k].reshape(-1).float().sum(0, keepdim=True)
-            res.append(correct_k.mul_(100.0 / batch_size).item())
-        return res
-
-
 def H2G(H, z):
     return torch.linalg.inv(torch.diag_embed(z[:, None].tile(1, H.shape[-1])) - H)
-
-
-def LossPrepro(output, loss, scale=False):
-    if loss == 'NLL':   # scale == True, all output > 0
-        output = F.relu(torch.exp(output) - 1.) + 1e-2
-        output = torch.log(output / torch.sum(output, dim=1, keepdim=True))
-    elif loss == 'BCE':
-        if scale:       # scale == True, all output > 0
-            output = F.tanh(F.relu(output / 2))
-        else:           # scale == False, all output < 0
-            output = 1. - F.relu(1. - 2 * F.sigmoid(output))
-    return output
 
 
 def emb_hid_size_wrapper(model):

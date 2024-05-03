@@ -88,7 +88,7 @@ os.environ['VECLIB_MAXIMUM_THREADS'] = str(args.threads)
 os.environ['NUMEXPR_NUM_THREADS'] = str(args.threads)
 torch.set_num_threads(args.threads)
 
-best_acc1 = 0.
+best_loss = 1e10
 
 
 def main(args):
@@ -170,8 +170,7 @@ def main_worker(args):
             best_loss = checkpoint['best_loss']
             model.load_state_dict(checkpoint['state_dict'], strict=False)
             optimizer.load_state_dict(checkpoint['optimizer'])
-            print("=> loaded checkpoint '{}' (epoch {})"
-                  .format(args.resume, checkpoint['epoch']))
+            print("=> loaded checkpoint '{}' (epoch {})".format(args.resume, checkpoint['epoch']))
         else:
             print("=> no checkpoint found at '{}'".format(args.resume))
 
@@ -183,7 +182,7 @@ def main_worker(args):
     val_ds = Ht + Noise(1, 12)
     tra_ldr = DataLoader(tra_ds, batch_size=args.batch_size, shuffle=True, num_workers=args.workers, pin_memory=True)
     val_ldr = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=args.workers, pin_memory=True)
-    temp = 'tra_ds:{}\ttra_ldr:{}\tval_ds:{}\tval_ldr:{}'.format(len(tra_ds), len(tra_ldr), len(val_ds), len(val_ldr))
+    temp = f'tra_ds:{len(tra_ds)}\ttra_ldr:{len(tra_ldr)}\tval_ds:{len(val_ds)}\tval_ldr:{len(val_ldr)}'
     print(temp)
     args.f.write('{}\n\n'.format(temp))
     args.f.flush()
@@ -234,7 +233,6 @@ def train(tra_ldr, target, model, criterion, optimizer, epoch, args):
         # compute output
         output = model(data)
         # print(output[0])
-        output = LossPrepro(output, args.loss, args.scale)
         loss = criterion(output, target)
 
         # measure accuracy and record loss
@@ -271,7 +269,6 @@ def validate(val_ldr, target, model, criterion, args):
 
             # compute output
             output = model(data)
-            output = LossPrepro(output, args.loss, args.scale)
             loss = criterion(output, target)
 
             # measure accuracy and record loss
