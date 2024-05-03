@@ -7,6 +7,7 @@ import torch.optim
 
 from utils import *
 from fnn import FNN
+from datagen import Ham, Noise
 
 warnings.filterwarnings('ignore')
 
@@ -28,7 +29,7 @@ parser.add_argument('-b', '--batch-size', default=4096, type=int, metavar='N',
                          'using Data Parallel or Distributed Data Parallel')
 parser.add_argument('--opt', default='SGD', type=str, metavar='OPT',
                     help='optimizer name')
-parser.add_argument('--lr', default=0.1, type=float,
+parser.add_argument('--lr', default=1e-3, type=float,
                     metavar='LR', help='initial (base) learning rate')
 parser.add_argument('--betas', default=(0.9, 0.999), metavar='M',
                     help='momentum')
@@ -58,7 +59,9 @@ parser.add_argument('--gpu', default=0, type=int,
                     help='GPU id to use.')
 
 # additional configs:
-parser.add_argument('--count', default=100, type=int,
+parser.add_argument('--z_imag', default=1e-3, type=float,
+                    help='Im(z)')
+parser.add_argument('--count', type=int,
                     help='z count')
 parser.add_argument('--num_layers', type=int, metavar='N')
 parser.add_argument('--input_size', type=int, metavar='N')
@@ -96,39 +99,35 @@ def main(args):
     args.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     args.f = open('{}/info.txt'.format(args.path), 'w')
-    args.f.write('input_size={}\tembedding_size={}\thidden_size={}\n'.format(
-        args.input_size, args.embedding_size, args.hidden_size))
-    args.f.write('diago={}\trestr={}\treal={}\tdouble={}\n'.format(
-        args.diago, args.restr, args.real, args.double))
-    args.f.write('count={}\n'.format(
-        args.count))
-    args.f.write('dataset={}\tseed={}\n'.format(
-        args.data, args.seed))
-    args.f.write('lossfunc={}\topt={}\tlr={}\tbetas={}\twd={}\tdevice={}\n'.format(
-        args.loss, args.opt, args.lr, args.betas, args.wd, args.device))
-    args.f.write('sch={}\tgamma={}\tstep_size={}\tinit_bound={}\tdrop={}\tdisor={}\n'.format(
-        args.sch, args.gamma, args.ss, args.init_bound, args.drop, args.disor))
-    args.f.write('workers={}\tepochs={}\tstart_epoch={}\tbatch_size={}\n'.format(
-        args.workers, args.epochs, args.start_epoch, args.batch_size))
+    args.f.write('z_imag={}\tcount={}\tnum_layers={}\tinput_size={}\thidden_size={}\n'.format(
+        args.z_imag, args.count, args.num_layers, args.input_size, args.hidden_size))
+    args.f.write('diago={}\trestr={}\treal={}\tinit_bound={}\tdrop={}\tdisor={}\tdouble={}\n'.format(
+        args.diago, args.restr, args.real, args.init_bound, args.drop, args.disor, args.double))
+    args.f.write('opt={}\tlr={}\tbetas={}\twd={}\tsch={}\tgamma={}\tstep_size={}\tseed={}\n'.format(
+        args.opt, args.lr, args.betas, args.wd, args.sch, args.gamma, args.ss, args.seed))
+    args.f.write('dataset={}\tdevice={}\tworkers={}\tepochs={}\tstart_epoch={}\tbatch_size={}\n'.format(
+        args.data, args.device, args.workers, args.epochs, args.start_epoch, args.batch_size))
     args.f.write('pretrained={}\n'.format(args.pretrained))
     args.f.write('resume={}\n\n'.format(args.resume))
     args.f.flush()
 
     args.loss_record = []
+    args.testloss_record = []
 
     main_worker(args)
 
     args.f.write('\nloss={}\n'.format(args.loss_record))
+    args.f.write('test loss={}\n'.format(args.testloss_record))
 
     args.f.close()
 
 
 def main_worker(args):
-    global best_acc1
+    global best_loss
     print("Use GPU: {} for training".format(args.gpu))
 
     # create model
-    z = torch.arange(args.count)
+    z = torch.arange(args.count) + args.z_imag
     model = FNN(z, args.num_layers, args.input_size, args.hidden_size, True, args.diago, args.restr, args.real,
                 args.init_bound, args.drop, args.disor, args.double)
     print(model)
@@ -168,7 +167,7 @@ def main_worker(args):
                 # Map model to be loaded to specified single gpu.
                 checkpoint = torch.load(args.resume, map_location=args.device)
             args.start_epoch = checkpoint['epoch']
-            best_acc1 = checkpoint['best_acc1']
+            best_loss = checkpoint['best_loss']
             model.load_state_dict(checkpoint['state_dict'], strict=False)
             optimizer.load_state_dict(checkpoint['optimizer'])
             print("=> loaded checkpoint '{}' (epoch {})"
@@ -177,14 +176,11 @@ def main_worker(args):
             print("=> no checkpoint found at '{}'".format(args.resume))
 
     # Data loading code
-    traindata = torch.load('datasets/{}/train/dataset.pt'.format(args.data))
-    trainlabels = torch.load('datasets/{}/train/labels.pt'.format(args.data))
-    valdata = torch.load('datasets/{}/test/dataset.pt'.format(args.data))
-    vallabels = torch.load('datasets/{}/test/labels.pt'.format(args.data))
-    if args.double:
-        traindata, valdata = traindata.type(torch.complex128), valdata.type(torch.complex128)
-    tra_ds = LoadFKHamData(traindata, trainlabels, SEinit(len(traindata), scf, args.input_size))
-    val_ds = LoadFKHamData(valdata, vallabels, SEinit(len(valdata), scf, args.input_size))
+    Ht = Ham(1, 12)
+    if args.double: Ht = Ht.type(torch.complex128)
+    target = H2G(Ht, z).to(args.device)   # (count, size, size)
+    tra_ds = Ht + Noise(1, 12)
+    val_ds = Ht + Noise(1, 12)
     tra_ldr = DataLoader(tra_ds, batch_size=args.batch_size, shuffle=True, num_workers=args.workers, pin_memory=True)
     val_ldr = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=args.workers, pin_memory=True)
     temp = 'tra_ds:{}\ttra_ldr:{}\tval_ds:{}\tval_ldr:{}'.format(len(tra_ds), len(tra_ldr), len(val_ds), len(val_ldr))
@@ -193,69 +189,56 @@ def main_worker(args):
     args.f.flush()
 
     for epoch in range(args.start_epoch, args.epochs):
-        # scheduler the learning rate
-        if args.lars:
-            adjust_learning_rate(optimizer, init_lr, epoch, args)
-        else:
-            scheduler.step()
-
         # train for one epoch
-        train(tra_ldr, model, criterion, optimizer, epoch, args)
+        train(tra_ldr, target, model, criterion, optimizer, epoch, args)
+
+        # scheduler the learning rate
+        scheduler.step()
 
         # evaluate on validation set
-        acc1 = validate(val_ldr, model, criterion, args)
+        val_loss = validate(val_ldr, target, model, criterion, args)
 
         # remember best acc@1 and save checkpoint
-        is_best = acc1 >= best_acc1
-        best_acc1 = max(acc1, best_acc1)
+        is_best = val_loss <= best_loss
+        best_loss = min(val_loss, best_loss)
 
         save_checkpoint({
             'epoch': epoch + 1,
-            'Net': args.Net[:args.Net.index('_')],
+            'num_layers': args.num_layers,
             'state_dict': model.state_dict(),
-            'best_acc1': best_acc1,
+            'best_loss': best_loss,
             'optimizer' : optimizer.state_dict(),
         }, is_best, '{}/checkpoint.pth.tar'.format(args.path), args)
         if epoch % args.save_freq == 0:
             save_checkpoint({
                 'epoch': epoch + 1,
-                'Net': args.Net[:args.Net.index('_')],
+                'num_layers': args.num_layers,
                 'state_dict': model.state_dict(),
-                'best_acc1': best_acc1,
+                'best_loss': best_loss,
                 'optimizer': optimizer.state_dict(),
             }, False, '{}/checkpoint_{:04d}.pth.tar'.format(args.path, epoch), args)
 
 
-def train(tra_ldr, model, criterion, optimizer, epoch, args):
+def train(tra_ldr, target, model, criterion, optimizer, epoch, args):
     batch_time = AverageMeter('Time', ':6.3f')
     losses = AverageMeter('Loss', ':.4e')
-    top1 = AverageMeter('Acc@1', ':6.2f')
-    items = [batch_time, losses, top1]
-    progress = ProgressMeter(len(tra_ldr), items, prefix="Epoch: [{}]".format(epoch))
+    progress = ProgressMeter(len(tra_ldr), [batch_time, losses], prefix="Epoch: [{}]".format(epoch))
 
     # switch to train mode
     model.train()
 
     end = time.time()
-    for i, (images, target) in enumerate(tra_ldr):
-        if not args.fixz:
-            model.z = target[1].to(args.device, non_blocking=True)
-            target = target[0]
-        target = classes(target, args.output_size, args.origin_classes, args.double)
-
-        images = images.to(args.device, non_blocking=True)
-        target = target.to(args.device, non_blocking=True)
+    for i, data in enumerate(tra_ldr):
+        data = data.to(args.device, non_blocking=True)   # (bz, count, size, size)
 
         # compute output
-        output = model(images)
+        output = model(data)
         # print(output[0])
         output = LossPrepro(output, args.loss, args.scale)
         loss = criterion(output, target)
 
         # measure accuracy and record loss
-        acc1 = accuracy(output, target, topk=(1,))
-        losses.update(loss.item(), images.size(0))
-        top1.update(acc1[0], images.size(0))
+        losses.update(loss.item(), data.shape[0])
 
         # compute gradient and do SGD step
         optimizer.zero_grad()
@@ -273,41 +256,26 @@ def train(tra_ldr, model, criterion, optimizer, epoch, args):
     args.loss_record.append(float('{:.4e}'.format(losses.avg)))
 
 
-def validate(val_ldr, model, criterion, args):
+def validate(val_ldr, target, model, criterion, args):
     batch_time = AverageMeter('Time', ':6.3f')
     losses = AverageMeter('Loss', ':.4e')
-    top1 = AverageMeter('Acc@1', ':6.2f')
-    progress = ProgressMeter(
-        len(val_ldr),
-        [batch_time, losses, top1],
-        prefix='Test: ')
+    progress = ProgressMeter(len(val_ldr), [batch_time, losses], prefix='Test: ')
 
     # switch to evaluate mode
     model.eval()
 
     with torch.no_grad():
         end = time.time()
-        for i, (images, target) in enumerate(val_ldr):
-            if not args.fixz:
-                model.z = target[1].to(args.device, non_blocking=True)
-                target = target[0]
-            if args.data.endswith('MNIST'):
-                images = image2G(images, args.input_size, args.adj, z=model.z.cpu() if args.Net.endswith('-') else None,
-                                 double=args.double)
-            target = classes(target, args.output_size, args.origin_classes, args.double)
-
-            images = images.to(args.device, non_blocking=True)
-            target = target.to(args.device, non_blocking=True)
+        for i, data in enumerate(val_ldr):
+            data = data.to(args.device, non_blocking=True)  # (bz, count, size, size)
 
             # compute output
-            output = model(images)
+            output = model(data)
             output = LossPrepro(output, args.loss, args.scale)
             loss = criterion(output, target)
 
             # measure accuracy and record loss
-            acc1 = accuracy(output, target, topk=(1,))
-            losses.update(loss.item(), images.size(0))
-            top1.update(acc1[0], images.size(0))
+            losses.update(loss.item(), data.shape[0])
 
             # measure elapsed time
             batch_time.update(time.time() - end)
@@ -316,13 +284,13 @@ def validate(val_ldr, model, criterion, args):
             if i % args.print_freq == 0:
                 progress.display(i, args)
 
-        print(' * Acc@1 {top1.avg:.3f}'.format(top1=top1))
-        args.f.write(' * Acc@1 {top1.avg:.3f}\n'.format(top1=top1))
+        print(' * Test Loss {losses.avg:.3f}'.format(losses=losses))
+        args.f.write(' * Test Loss {losses.avg:.3f}\n'.format(losses=losses))
         args.f.flush()
 
-        args.accuracy_record.append(top1.avg)
+        args.testloss_record.append(losses.avg)
 
-    return top1.avg
+    return losses.avg
 
 
 if __name__ == '__main__':
@@ -341,19 +309,10 @@ if __name__ == '__main__':
         args.restr = args.restr[0]
     else:
         args.restr = tuple(args.restr)
-    try:
-        args.entanglement = int(args.entanglement)
-        args.full = True
-    except:
-        try:
-            args.entanglement = int(float(args.entanglement))
-            args.full = False
-        except:
-            args.entanglement = False
 
     path = 'models/{}'.format(args.data)
     mymkdir(path)
-    path = '{}/{}'.format(path, args.Net)
+    path = '{}/{}-layer'.format(path, args.num_layers)
     mymkdir(path)
     args.path = path
 

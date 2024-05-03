@@ -353,75 +353,8 @@ def accuracy(output, target, topk=(1,)):
         return res
 
 
-def classes(target, num_classes, origin_classes, double):
-    assert num_classes <= origin_classes
-    assert origin_classes > 1
-    daty = torch.long
-    if num_classes == origin_classes:
-        return target.long()
-    if num_classes == 1:
-        if origin_classes == 2:
-            return target.double() if double else target.float()
-        else:
-            num_classes, daty = 2, torch.float64 if double else torch.float32
-    gap = round(origin_classes / num_classes)
-    if gap * (num_classes - 1) >= origin_classes:
-        gap -= 1
-    target = torch.vstack((target // gap, (num_classes - 1) * torch.ones(len(target))))
-    return torch.min(target, dim=0)[0].type(daty)
-
-
-def image2H(images, input_size, adj=None, double=False):
-    assert input_size == images.shape[-1] ** 2
-    if double: images = images.type(torch.complex128)
-    images = torch.diag_embed(torch.flatten(images, start_dim=2 if images.dim() == 4 else 1))
-    return images if adj is None else images + adj
-
-
-def imageH2G(images, input_size, z, adj=None, double=False):
-    assert input_size == images.shape[-1] ** 2
-    images = torch.flatten(images, 2)
-    if double: images = images.type(torch.complex128)
-    H = torch.diag_embed(images)
-    if adj is None:
-        if z.dim() == 0:
-            return H, torch.diag_embed(1 / (z - images))
-        else:
-            return H, torch.diag_embed(1 / (z.expand(input_size, 1, -1).transpose(0, 2) - images))
-    else:
-        H = H + adj
-        if z.dim() == 0:
-            return H, torch.linalg.inv(torch.diag_embed(z - images) + adj)
-        else:
-            return H, torch.linalg.inv(torch.diag_embed(z.expand(input_size, 1, -1).transpose(0, 2) - images) + adj)
-
-
-def image2G(images, input_size, adj=None, z=None, double=False):
-    assert input_size == images.shape[-1] ** 2
-    images = torch.flatten(images, 2)
-    if double: images = images.type(torch.complex128)
-    if z is None:
-        images = torch.diag_embed(-1j * torch.pi * images)
-        return images if adj is None else images + adj
-    else:
-        if adj is None:
-            if z.dim() == 0:
-                return torch.diag_embed(1 / (z - images))
-            else:
-                return torch.diag_embed(1 / (z.expand(input_size, 1, -1).transpose(0, 2) - images))
-        else:
-            if z.dim() == 0:
-                return torch.linalg.inv(torch.diag_embed(z - images) + adj)
-            else:
-                return torch.linalg.inv(torch.diag_embed(z.expand(input_size, 1, -1).transpose(0, 2) - images) + adj)
-
-
-def imageG2H(images, z, adj=None, double=False):
-    if double: images = images.type(torch.complex128)
-    if adj is None:
-        return torch.diag_embed(z - 1 / (torch.diagonal(images, dim1=-2, dim2=-1)))
-    else:
-        return z * torch.eye(images.shape[-1], device=images.device) - torch.linalg.inv(images)
+def H2G(H, z):
+    return torch.linalg.inv(torch.diag_embed(z[:, None].tile(1, H.shape[-1])) - H)
 
 
 def LossPrepro(output, loss, scale=False):
