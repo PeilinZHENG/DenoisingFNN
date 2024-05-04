@@ -150,11 +150,10 @@ def main_worker(args):
     # infer learning rate before changing batch size
     init_lr = args.lr * args.batch_size / 256
 
-    model = model.to(args.device)
-
     # define loss function (criterion) and optimizer
     criterion = ComplexMSELoss().to(args.device)
 
+    model = model.to(args.device)
     optimizer = Optimizer(args.opt, model.parameters(), lr=init_lr, weight_decay=args.wd, betas=args.betas)
     scheduler = Scheduler(args.sch, optimizer, gamma=args.gamma, step_size=args.ss)
 
@@ -175,6 +174,9 @@ def main_worker(args):
         else:
             print("=> no checkpoint found at '{}'".format(args.resume))
 
+    # jit compile model
+    compiled_model = torch.compile(model)
+
     # Data loading code
     Ht = Ham(1, 10)
     if args.double: Ht = Ht.type(torch.complex128)
@@ -193,13 +195,13 @@ def main_worker(args):
 
     for epoch in range(args.start_epoch, args.epochs):
         # train for one epoch
-        train(tra_ldr, target, model, criterion, optimizer, epoch, args)
+        train(tra_ldr, target, compiled_model, criterion, optimizer, epoch, args)
 
         # scheduler the learning rate
         scheduler.step()
 
         # evaluate on validation set
-        val_loss = validate(val_ldr, target, model, criterion, args)
+        val_loss = validate(val_ldr, target, compiled_model, criterion, args)
 
         # remember best acc@1 and save checkpoint
         is_best = val_loss <= best_loss
@@ -208,7 +210,7 @@ def main_worker(args):
         save_checkpoint({
             'epoch': epoch + 1,
             'num_layers': args.num_layers,
-            'state_dict': model.state_dict(),
+            'state_dict': compiled_model.state_dict(),
             'best_loss': best_loss,
             'optimizer' : optimizer.state_dict(),
         }, is_best, '{}/checkpoint.pth.tar'.format(args.path), args)
@@ -216,26 +218,26 @@ def main_worker(args):
             save_checkpoint({
                 'epoch': epoch + 1,
                 'num_layers': args.num_layers,
-                'state_dict': model.state_dict(),
+                'state_dict': compiled_model.state_dict(),
                 'best_loss': best_loss,
                 'optimizer': optimizer.state_dict(),
             }, False, '{}/checkpoint_{:04d}.pth.tar'.format(args.path, epoch), args)
 
 
-def train(tra_ldr, target, model, criterion, optimizer, epoch, args):
+def train(tra_ldr, target, net, criterion, optimizer, epoch, args):
     batch_time = AverageMeter('Time', ':6.3f')
     losses = AverageMeter('Loss', ':.4e')
     progress = ProgressMeter(len(tra_ldr), [batch_time, losses], prefix="Epoch: [{}]".format(epoch))
 
     # switch to train mode
-    model.train()
+    net.train()
 
     end = time.time()
     for i, data in enumerate(tra_ldr):
         data = data.to(args.device, non_blocking=True)   # (bz, count, size, size)
 
         # compute output
-        output = model(data)
+        output = net(data)
         # print(output[0])
         loss = criterion(output, target)
 
@@ -245,7 +247,7 @@ def train(tra_ldr, target, model, criterion, optimizer, epoch, args):
         # compute gradient and do SGD step
         optimizer.zero_grad()
         loss.backward()
-        nn.utils.clip_grad_norm_(model.parameters(), 10.)
+        nn.utils.clip_grad_norm_(net.parameters(), 10.)
         optimizer.step()
 
         # measure elapsed time
@@ -258,13 +260,13 @@ def train(tra_ldr, target, model, criterion, optimizer, epoch, args):
     args.loss_record.append(float(f'{losses.avg:.4e}'))
 
 
-def validate(val_ldr, target, model, criterion, args):
+def validate(val_ldr, target, net, criterion, args):
     batch_time = AverageMeter('Time', ':6.3f')
     losses = AverageMeter('Loss', ':.4e')
     progress = ProgressMeter(len(val_ldr), [batch_time, losses], prefix='Test: ')
 
     # switch to evaluate mode
-    model.eval()
+    net.eval()
 
     with torch.no_grad():
         end = time.time()
@@ -272,7 +274,7 @@ def validate(val_ldr, target, model, criterion, args):
             data = data.to(args.device, non_blocking=True)  # (bz, count, size, size)
 
             # compute output
-            output = model(data)
+            output = net(data)
             loss = criterion(output, target)
 
             # measure accuracy and record loss
