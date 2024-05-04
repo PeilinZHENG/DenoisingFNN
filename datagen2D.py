@@ -18,7 +18,7 @@ def c2l(n, L):
     return n % L, n // L
 
 
-def Ham(k, L):
+def Ham(kappa, L):
     H = torch.zeros((L ** 2, L ** 2), dtype=torch.complex64)
     for x in range(L):
         for y in range(L):
@@ -29,12 +29,12 @@ def Ham(k, L):
             n2 = l2c(x + 1, y - 1, L)
             H[nx, n] = H[nx, n] + (-1) ** y
             H[n, nx] = H[n, nx] + (-1) ** y
-            H[ny, n] = H[ny, n] + 1. + (-1) ** y * (1 - k)
-            H[n, ny] = H[n, ny] + 1. + (-1) ** y * (1 - k)
-            H[n1, n] = H[n1, n] + 1j * (-1) ** y * k / 2
-            H[n, n1] = H[n, n1] - 1j * (-1) ** y * k / 2
-            H[n2, n] = H[n2, n] - 1j * (-1) ** y * k / 2
-            H[n, n2] = H[n, n2] + 1j * (-1) ** y * k / 2
+            H[ny, n] = H[ny, n] + 1. + (-1) ** y * (1 - kappa)
+            H[n, ny] = H[n, ny] + 1. + (-1) ** y * (1 - kappa)
+            H[n1, n] = H[n1, n] + 1j * (-1) ** y * kappa / 2
+            H[n, n1] = H[n, n1] - 1j * (-1) ** y * kappa / 2
+            H[n2, n] = H[n2, n] - 1j * (-1) ** y * kappa / 2
+            H[n, n2] = H[n, n2] + 1j * (-1) ** y * kappa / 2
     return H
 
 

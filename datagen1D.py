@@ -8,37 +8,22 @@ def pbc(x, L):
     return x % L
 
 
-def l2c(x, y, L):
-    x, y = pbc(x, L), pbc(y, L)
-    return x + y * L
-
-
-def c2l(n, L):
-    assert n < L ** 2
-    return n % L, n // L
-
-
-def Ham(k, L):
-    H = torch.zeros((L ** 2, L ** 2), dtype=torch.complex64)
-    for x in range(L):
-        for y in range(L):
-            n = l2c(x, y, L)
-            nx = l2c(x + 1, y, L)
-            ny = l2c(x, y + 1, L)
-            n1 = l2c(x + 1, y + 1, L)
-            n2 = l2c(x + 1, y - 1, L)
-            H[nx, n] = H[nx, n] + (-1) ** y
-            H[n, nx] = H[n, nx] + (-1) ** y
-            H[ny, n] = H[ny, n] + 1. + (-1) ** y * (1 - k)
-            H[n, ny] = H[n, ny] + 1. + (-1) ** y * (1 - k)
-            H[n1, n] = H[n1, n] + 1j * (-1) ** y * k / 2
-            H[n, n1] = H[n, n1] - 1j * (-1) ** y * k / 2
-            H[n2, n] = H[n2, n] - 1j * (-1) ** y * k / 2
-            H[n, n2] = H[n, n2] + 1j * (-1) ** y * k / 2
+def Ham(kappa, alpha, L):
+    N = L // 2
+    V = 2 * torch.cos(2 * torch.pi * kappa * alpha * torch.arange(N)).type(torch.complex64)
+    H = torch.diag_embed(V.repeat_interleave(2))
+    for n in range(N):
+        x = 2 * n
+        x1 = pbc(x + 1, L)
+        x2 = pbc(x + 2, L)
+        H[x, x1] = V[n].conj()
+        H[x1, x] = V[n]
+        H[x1, x2] = H[x1, x2] + 1.
+        H[x2, x1] = H[x2, x1] + 1.
     return H
 
 
-def Noise(L, amount, strength=(1., 0., 0.)):
+def Noise(L, amount, strength=(1., 0.)):
     H = torch.diag_embed((2 * torch.rand(amount, L ** 2) - 1) * strength[0]).type(torch.complex64)
     for x in range(L):
         for y in range(L):

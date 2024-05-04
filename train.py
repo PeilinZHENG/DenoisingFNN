@@ -7,7 +7,6 @@ import torch.optim
 
 from utils import *
 from fnn import FNN, ComplexMSELoss
-from datagen_Chern import Ham
 
 warnings.filterwarnings('ignore')
 
@@ -17,6 +16,8 @@ parser.add_argument('-t', '--threads', default=8, type=int, metavar='N',
                     help='number of threads (default: 8)')
 parser.add_argument('--data', metavar='DIR',
                     help='dataset name')
+parser.add_argument('--dim', type=int, metavar='N',
+                    help='Hamiltonian dimension ')
 parser.add_argument('-j', '--workers', default=32, type=int, metavar='N',
                     help='number of data loading workers (default: 32)')
 parser.add_argument('--epochs', default=101, type=int, metavar='N',
@@ -88,6 +89,11 @@ os.environ['MKL_NUM_THREADS'] = str(args.threads)
 os.environ['VECLIB_MAXIMUM_THREADS'] = str(args.threads)
 os.environ['NUMEXPR_NUM_THREADS'] = str(args.threads)
 torch.set_num_threads(args.threads)
+
+if args.dim == 1:
+    from datagen1D import Ham
+else:
+    from datagen2D import Ham
 
 best_loss = 1e10
 
