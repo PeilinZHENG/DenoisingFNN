@@ -4,7 +4,7 @@ import os
 os.environ['CUDA_VISIBLE_DEVICES'] = '1'
 
 
-# @torch.compile
+@torch.compile
 def foo(X, Y):
     Z = X + Y
     return Z
