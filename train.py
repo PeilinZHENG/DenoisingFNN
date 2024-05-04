@@ -7,7 +7,7 @@ import torch.optim
 
 from utils import *
 from fnn import FNN, ComplexMSELoss
-from datagen_Chern import Ham, Noise
+from datagen_Chern import Ham
 
 warnings.filterwarnings('ignore')
 
@@ -128,7 +128,7 @@ def main_worker(args):
     print("Use GPU: {} for training".format(args.gpu))
 
     # create model
-    z = torch.linspace(-1, 1, args.count) + args.z_imag
+    z = torch.linspace(-1, 1, args.count) + 1j * args.z_imag
     model = FNN(z, args.num_layers, args.input_size, args.hidden_size, True, args.diago, args.restr, args.real,
                 args.init_bound, args.drop, args.disor, args.double)
     print(model)
@@ -174,12 +174,13 @@ def main_worker(args):
         else:
             print("=> no checkpoint found at '{}'".format(args.resume))
 
-    # jit compile model
-    compiled_model = torch.compile(model)
+    # # jit compile model
+    # compiled_model = torch.compile(model)
 
     # Data loading code
     Ht = Ham(1, 10)
     if args.double: Ht = Ht.type(torch.complex128)
+    torch.save(Ht, '{}/Ht.pt'.format(args.path))
     target = H2G(Ht, z).to(args.device)   # (count, size, size)
 
     traindata = torch.load('datasets/{}/train/dataset.pt'.format(args.data))
@@ -195,13 +196,13 @@ def main_worker(args):
 
     for epoch in range(args.start_epoch, args.epochs):
         # train for one epoch
-        train(tra_ldr, target, compiled_model, criterion, optimizer, epoch, args)
+        train(tra_ldr, target, model, criterion, optimizer, epoch, args)
+
+        # evaluate on validation set
+        val_loss = validate(val_ldr, target, model, criterion, args)
 
         # scheduler the learning rate
         scheduler.step()
-
-        # evaluate on validation set
-        val_loss = validate(val_ldr, target, compiled_model, criterion, args)
 
         # remember best acc@1 and save checkpoint
         is_best = val_loss <= best_loss
@@ -210,7 +211,7 @@ def main_worker(args):
         save_checkpoint({
             'epoch': epoch + 1,
             'num_layers': args.num_layers,
-            'state_dict': compiled_model.state_dict(),
+            'state_dict': model.state_dict(),
             'best_loss': best_loss,
             'optimizer' : optimizer.state_dict(),
         }, is_best, '{}/checkpoint.pth.tar'.format(args.path), args)
@@ -218,7 +219,7 @@ def main_worker(args):
             save_checkpoint({
                 'epoch': epoch + 1,
                 'num_layers': args.num_layers,
-                'state_dict': compiled_model.state_dict(),
+                'state_dict': model.state_dict(),
                 'best_loss': best_loss,
                 'optimizer': optimizer.state_dict(),
             }, False, '{}/checkpoint_{:04d}.pth.tar'.format(args.path, epoch), args)

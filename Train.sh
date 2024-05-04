@@ -9,13 +9,13 @@ data=Chern_${L}_uniform
 # Parameters of FNN
 NetID=0
 z_imag=1e-3
-count=20
+count=31
 num=2            # num of layers
 input_size=$(($L*$L))
 hidden_size=64
 restr=False       # False: fc, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
 diago=False       # True, False, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
-bound=0.1         # initial bound
+bound=0.05         # initial bound
 drop=0
 disor=0
 
@@ -47,8 +47,8 @@ conda activate pytorch2
 
 python train.py \
   -t $threads -j $workers -b $batchsize -p $print_freq -s $save_freq --epochs $epochs --gpu $gpu --seed $seed \
-  --NetID $NetID --z_imag $z_imag --count $count --num_layers $num --input_size $input_size --hidden_size $hidden_size \
-  --restr $restr --diago $diago --init_bound $bound --drop $drop --disor $disor --double \
+  --z_imag $z_imag --count $count --num_layers $num --input_size $input_size --hidden_size $hidden_size \
+  --NetID $NetID --restr $restr --diago $diago --init_bound $bound --drop $drop --disor $disor --double \
   --data $data --opt $opt --lr $lr --wd $wd --betas $betas --sch $sch --gamma $gamma --ss $ss
 
 
