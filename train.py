@@ -210,7 +210,6 @@ def main_worker(args):
 
         save_checkpoint({
             'epoch': epoch + 1,
-            'num_layers': args.num_layers,
             'state_dict': model.state_dict(),
             'best_loss': best_loss,
             'optimizer' : optimizer.state_dict(),
@@ -218,7 +217,6 @@ def main_worker(args):
         if epoch % args.save_freq == 0:
             save_checkpoint({
                 'epoch': epoch + 1,
-                'num_layers': args.num_layers,
                 'state_dict': model.state_dict(),
                 'best_loss': best_loss,
                 'optimizer': optimizer.state_dict(),
