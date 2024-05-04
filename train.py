@@ -1,6 +1,7 @@
 import argparse
 import time
 import warnings
+import math
 
 import torch.nn as nn
 import torch.optim
@@ -184,7 +185,7 @@ def main_worker(args):
     # compiled_model = torch.compile(model)
 
     # Data loading code
-    Ht = Ham(1, 10)
+    Ht = Ham(2, (math.sqrt(5) - 1) / 2, 80)
     if args.double: Ht = Ht.type(torch.complex128)
     torch.save(Ht, '{}/Ht.pt'.format(args.path))
     target = H2G(Ht, z).to(args.device)   # (count, size, size)

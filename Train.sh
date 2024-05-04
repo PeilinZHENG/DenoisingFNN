@@ -3,7 +3,7 @@ gpu=0
 threads=8
 
 # Parameters of Hamiltonian
-L=100
+L=80
 dim=1
 data=quasi_${L}_uniform
 
@@ -54,7 +54,7 @@ conda activate pytorch2
 python train.py \
   -t $threads -j $workers -b $batchsize -p $print_freq -s $save_freq --epochs $epochs --gpu $gpu --seed $seed \
   --z_imag $z_imag --count $count --num_layers $num --input_size $input_size --hidden_size $hidden_size \
-  --NetID $NetID --restr $restr --diago $diago --init_bound $bound --drop $drop --disor $disor --double \
+  --NetID $NetID --restr $restr --diago $diago --init_bound $bound --drop $drop --disor $disor \
   --dim $dim --data $data --opt $opt --lr $lr --wd $wd --betas $betas --sch $sch --gamma $gamma --ss $ss
 
 

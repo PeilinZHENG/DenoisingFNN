@@ -16,52 +16,35 @@ def Ham(kappa, alpha, L):
         x = 2 * n
         x1 = pbc(x + 1, L)
         x2 = pbc(x + 2, L)
-        H[x, x1] = V[n].conj()
-        H[x1, x] = V[n]
+        H[x, x1] = V[n]
+        H[x1, x] = V[n].conj()
         H[x1, x2] = H[x1, x2] + 1.
         H[x2, x1] = H[x2, x1] + 1.
-    return H
+    return H   # (L, L)
 
 
-def Noise(L, amount, strength=(1., 0.)):
-    H = torch.diag_embed((2 * torch.rand(amount, L ** 2) - 1) * strength[0]).type(torch.complex64)
+def Noise(L, amount, strength=(1., 0., 0.)):
+    H = torch.diag_embed((2 * torch.rand(amount, L) - 1) * strength[0]).type(torch.complex64)
     for x in range(L):
-        for y in range(L):
-            n = l2c(x, y, L)
-            nx = l2c(x + 1, y, L)
-            ny = l2c(x, y + 1, L)
-            n1 = l2c(x + 1, y + 1, L)
-            n2 = l2c(x + 1, y - 1, L)
-            disorder = ((2 * torch.rand(4, amount, dtype=torch.complex64) - 1) *
-                        torch.tensor([[strength[1]], [strength[1]], [strength[2]], [strength[2]]]))
-            H[:, nx, n] = disorder[0]
-            H[:, n, nx] = disorder[0].conj()
-            H[:, ny, n] = disorder[1]
-            H[:, n, ny] = disorder[1].conj()
-            H[:, n1, n] = disorder[2]
-            H[:, n, n1] = disorder[2].conj()
-            H[:, n2, n] = disorder[3]
-            H[:, n, n2] = disorder[3].conj()
-    return H.unsqueeze(1)   # (amount, 1, L ** 2, L ** 2)
+        x1 = pbc(x + 1, L)
+        x2 = pbc(x + 2, L)
+        disorder = (2 * torch.rand(2, amount, dtype=torch.complex64) - 1) * torch.tensor([[strength[1]], [strength[2]]])
+        H[:, x, x1] = disorder[0]
+        H[:, x1, x] = disorder[0].conj()
+        H[:, x, x2] = disorder[1]
+        H[:, x2, x] = disorder[1].conj()
+    return H.unsqueeze(1)   # (amount, 1, L, L)
 
 
 def nnn_mask(L):
-    m = torch.eye(L ** 2, dtype=torch.complex64)
+    m = torch.eye(L, dtype=torch.complex64)
     for x in range(L):
-        for y in range(L):
-            n = l2c(x, y, L)
-            nx = l2c(x + 1, y, L)
-            ny = l2c(x, y + 1, L)
-            n1 = l2c(x + 1, y + 1, L)
-            n2 = l2c(x + 1, y - 1, L)
-            m[nx, n] = m[nx, n] + 1.
-            m[n, nx] = m[n, nx] + 1.
-            m[ny, n] = m[ny, n] + 1.
-            m[n, ny] = m[n, ny] + 1.
-            m[n1, n] = m[n1, n] + 1.
-            m[n, n1] = m[n, n1] + 1.
-            m[n2, n] = m[n2, n] + 1.
-            m[n, n2] = m[n, n2] + 1.
+        x1 = pbc(x + 1, L)
+        x2 = pbc(x + 2, L)
+        m[x, x1] = m[x, x1] + 1.
+        m[x1, x] = m[x1, x] + 1.
+        m[x, x2] = m[x, x2] + 1.
+        m[x2, x] = m[x2, x] + 1.
     return m
 
 
@@ -77,16 +60,16 @@ if __name__ == '__main__':
     os.environ['NUMEXPR_NUM_THREADS'] = '1'
     torch.set_num_threads(1)
 
-    L = 10
+    L = 80
 
-    TYPE = 'test'
-    amount = 2000
+    TYPE = 'train'
+    amount = 20000
     strength = (1., 1., 1.)
     noise_type = 'uniform'
 
     # torch.manual_seed(0)
 
-    path = 'datasets/Chern_{}_{}'.format(L, noise_type)
+    path = 'datasets/quasi_{}_{}'.format(L, noise_type)
     mymkdir(path)
     path = '{}/{}'.format(path, TYPE)
     mymkdir(path)
