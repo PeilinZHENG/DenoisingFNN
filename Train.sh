@@ -4,7 +4,7 @@ threads=8
 
 # Parameters of Hamiltonian
 L=10
-data=Chern_${L}
+data=Chern_${L}_uniform
 
 # Parameters of FNN
 NetID=0

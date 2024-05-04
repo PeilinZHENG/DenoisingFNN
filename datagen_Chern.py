@@ -78,3 +78,53 @@ def nnn_mask(L):
             m[n2, n] = m[n2, n] + 1.
             m[n, n2] = m[n, n2] + 1.
     return m
+
+
+if __name__ == '__main__':
+    import os, warnings
+
+    warnings.filterwarnings('ignore')
+
+    os.environ['OMP_NUM_THREADS'] = '1'
+    os.environ['OPENBLAS_NUM_THREADS'] = '1'
+    os.environ['MKL_NUM_THREADS'] = '1'
+    os.environ['VECLIB_MAXIMUM_THREADS'] = '1'
+    os.environ['NUMEXPR_NUM_THREADS'] = '1'
+    torch.set_num_threads(1)
+
+    L = 10
+
+    TYPE = 'test'
+    amount = 2000
+    strength = (1., 1., 1.)
+    noise_type = 'uniform'
+
+    # torch.manual_seed(0)
+
+    path = 'datasets/Chern_{}_{}'.format(L, noise_type)
+    mymkdir(path)
+    path = '{}/{}'.format(path, TYPE)
+    mymkdir(path)
+
+    t = time.time()
+
+    Hs = Noise(L, amount, strength=strength)
+
+    # Hs = []
+    # mp.set_start_method('fork', force=True)
+    # pool = mp.Pool(processes=processors)
+    # res = pool.imap(partial(Noise, L=L), amount * torch.ones(processors, dtype=torch.int32))
+    # for h in res:
+    #     Hs.append(h)
+    # pool.close()
+    # pool.join()
+    # Hs = torch.cat(Hs, dim=0).unsqueeze(1)  # (amount * processors, 1, L ** 2, L ** 2)
+
+    delta_t = time.time() - t
+    print(delta_t, '\n', L, Hs.shape, strength)
+    f = open('{}/info.txt'.format(path), 'w')
+    f.write('time={}\nL={}\ndataset.shape={}\nstrength={}'.format(delta_t, L, Hs.shape, strength))
+    f.close()
+
+    # save
+    torch.save(Hs, '{}/dataset.pt'.format(path))  # (amount * processors, 1, L ** 2, L ** 2)

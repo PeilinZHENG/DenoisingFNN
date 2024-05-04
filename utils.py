@@ -97,11 +97,14 @@ def singleScheduler(sch, optimizer, base_lr=1e-3, max_lr=1., gamma=1., factor=0.
 
 
 class LoadData(Dataset):
-    def __init__(self, dataload):
+    def __init__(self, dataload, Ht, z):
         self.dataload = dataload
+        self.Ht = Ht
+        self.z = torch.diag_embed(z[:, None].tile(1, Ht.shape[-1])) # (count, size, size)
 
     def __getitem__(self, index):
-        return self.dataload[index]
+        H = self.dataload[index] + self.Ht # (1, size, size)
+        return torch.linalg.inv(self.z - H)  # (count, size, size)
 
     def __len__(self):
         return self.dataload.shape[0]

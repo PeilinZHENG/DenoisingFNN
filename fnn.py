@@ -47,8 +47,9 @@ class FNN(Abstract):
 
 
 '''
-Basic Layers: Gloc
+    Basic Layers: GLayer, ComplexMSELoss
 '''
+
 
 class GLayer(nn.Module):
     def __init__(self, input_size, output_size: Union[int, None] = None, hermi: bool = True,
