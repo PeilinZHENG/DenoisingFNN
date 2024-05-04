@@ -28,11 +28,11 @@ gamma=0.5
 ss=20
 seed=0
 
-epochs=20
+epochs=101
 workers=8
-batchsize=128
+batchsize=256
 print_freq=10
-save_freq=5
+save_freq=10
 
 
 ## paths

@@ -6,7 +6,7 @@ from typing import Union
 
 class Abstract(nn.Module):
     def __init__(self, z: torch.Tensor):
-        super(Abstract, self).__init__(z)
+        super(Abstract, self).__init__()
         self.register_buffer('z', z)   # (count,)
 
     def parameters_wrapper(self, hidden_size, output_size, diago, restr, length):
@@ -346,4 +346,15 @@ class GLayer(nn.Module):
     @property
     def disorder(self):
         return (0., self.sigma)
+
+
+class ComplexMSELoss(nn.MSELoss):
+    def __init__(self, size_average=None, reduce=None, reduction: str = 'mean') -> None:
+        super(ComplexMSELoss, self).__init__(size_average, reduce, reduction)
+
+    def forward(self, input: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        r = F.mse_loss(input.real, target.real, reduction=self.reduction)
+        i = F.mse_loss(input.imag, target.imag, reduction=self.reduction)
+        return r + i
+
 

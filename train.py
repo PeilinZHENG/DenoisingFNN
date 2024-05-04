@@ -6,7 +6,7 @@ import torch.nn as nn
 import torch.optim
 
 from utils import *
-from fnn import FNN
+from fnn import FNN, ComplexMSELoss
 from datagen import Ham, Noise
 
 warnings.filterwarnings('ignore')
@@ -153,7 +153,7 @@ def main_worker(args):
     model = model.to(args.device)
 
     # define loss function (criterion) and optimizer
-    criterion = nn.MSELoss().to(args.device)
+    criterion = ComplexMSELoss().to(args.device)
 
     optimizer = Optimizer(args.opt, model.parameters(), lr=init_lr, weight_decay=args.wd, betas=args.betas)
     scheduler = Scheduler(args.sch, optimizer, gamma=args.gamma, step_size=args.ss)
@@ -179,8 +179,8 @@ def main_worker(args):
     Ht = Ham(1, 10)
     if args.double: Ht = Ht.type(torch.complex128)
     target = H2G(Ht, z).to(args.device)   # (count, size, size)
-    tra_ds = Ht + Noise(10, 10000)
-    val_ds = Ht + Noise(10, 10000)
+    tra_ds = Ht + Noise(10, 20000)
+    val_ds = Ht + Noise(10, 2000)
     tra_ldr = DataLoader(tra_ds, batch_size=args.batch_size, shuffle=True, num_workers=args.workers, pin_memory=True)
     val_ldr = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=args.workers, pin_memory=True)
     temp = f'tra_ds:{len(tra_ds)}\ttra_ldr:{len(tra_ldr)}\tval_ds:{len(val_ds)}\tval_ldr:{len(val_ldr)}'
