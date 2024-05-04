@@ -93,8 +93,12 @@ torch.set_num_threads(args.threads)
 
 if args.dim == 1:
     from datagen1D import Ham
+    L = args.input_size
+    Ht_para = (2, (math.sqrt(5) - 1) / 2)
 else:
     from datagen2D import Ham
+    L = round(math.sqrt(args.input_size))
+    Ht_para = (1,)
 
 best_loss = 1e10
 
@@ -185,7 +189,7 @@ def main_worker(args):
     # compiled_model = torch.compile(model)
 
     # Data loading code
-    Ht = Ham(2, (math.sqrt(5) - 1) / 2, 80)
+    Ht = Ham(*Ht_para, L)
     if args.double: Ht = Ht.type(torch.complex128)
     torch.save(Ht, '{}/Ht.pt'.format(args.path))
     target = H2G(Ht, z).to(args.device)   # (count, size, size)

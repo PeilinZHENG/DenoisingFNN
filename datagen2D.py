@@ -94,9 +94,9 @@ if __name__ == '__main__':
 
     L = 10
 
-    TYPE = 'test'
-    amount = 2000
-    strength = (1., 1., 1.)
+    TYPE = 'train'
+    amount = 20000
+    strength = (.1, .1, .1)
     noise_type = 'uniform'
 
     # torch.manual_seed(0)
