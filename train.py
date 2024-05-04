@@ -140,6 +140,7 @@ def main_worker(args):
 
     # create model
     z = torch.linspace(-1, 1, args.count) + 1j * args.z_imag
+    torch.save(z, '{}/z.pt'.format(args.path))
     model = FNN(z, args.num_layers, args.input_size, args.hidden_size, True, args.diago, args.restr, args.real,
                 args.init_bound, args.drop, args.disor, args.double)
     print(model)
