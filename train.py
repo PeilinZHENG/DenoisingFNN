@@ -59,6 +59,7 @@ parser.add_argument('--gpu', default=0, type=int,
                     help='GPU id to use.')
 
 # additional configs:
+parser.add_argument('--NetID')
 parser.add_argument('--z_imag', default=1e-3, type=float,
                     help='Im(z)')
 parser.add_argument('--count', type=int,
@@ -127,7 +128,7 @@ def main_worker(args):
     print("Use GPU: {} for training".format(args.gpu))
 
     # create model
-    z = torch.arange(args.count) + args.z_imag
+    z = torch.linspace(-1, 1, args.count) + args.z_imag
     model = FNN(z, args.num_layers, args.input_size, args.hidden_size, True, args.diago, args.restr, args.real,
                 args.init_bound, args.drop, args.disor, args.double)
     print(model)
@@ -175,11 +176,11 @@ def main_worker(args):
             print("=> no checkpoint found at '{}'".format(args.resume))
 
     # Data loading code
-    Ht = Ham(1, 12)
+    Ht = Ham(1, 10)
     if args.double: Ht = Ht.type(torch.complex128)
     target = H2G(Ht, z).to(args.device)   # (count, size, size)
-    tra_ds = Ht + Noise(1, 12)
-    val_ds = Ht + Noise(1, 12)
+    tra_ds = Ht + Noise(10, 10000)
+    val_ds = Ht + Noise(10, 10000)
     tra_ldr = DataLoader(tra_ds, batch_size=args.batch_size, shuffle=True, num_workers=args.workers, pin_memory=True)
     val_ldr = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=args.workers, pin_memory=True)
     temp = f'tra_ds:{len(tra_ds)}\ttra_ldr:{len(tra_ldr)}\tval_ds:{len(val_ds)}\tval_ldr:{len(val_ldr)}'
@@ -251,7 +252,7 @@ def train(tra_ldr, target, model, criterion, optimizer, epoch, args):
         if i % args.print_freq == 0:
             progress.display(i, args)
 
-    args.loss_record.append(float('{:.4e}'.format(losses.avg)))
+    args.loss_record.append(float(f'{losses.avg:.4e}'))
 
 
 def validate(val_ldr, target, model, criterion, args):
@@ -281,11 +282,11 @@ def validate(val_ldr, target, model, criterion, args):
             if i % args.print_freq == 0:
                 progress.display(i, args)
 
-        print(' * Test Loss {losses.avg:.3f}'.format(losses=losses))
-        args.f.write(' * Test Loss {losses.avg:.3f}\n'.format(losses=losses))
+        print(' * Test Loss {losses.avg:.4e}'.format(losses=losses))
+        args.f.write(' * Test Loss {losses.avg:.4e}\n'.format(losses=losses))
         args.f.flush()
 
-        args.testloss_record.append(losses.avg)
+        args.testloss_record.append(float(f'{losses.avg:.4e}'))
 
     return losses.avg
 
@@ -310,6 +311,8 @@ if __name__ == '__main__':
     path = 'models/{}'.format(args.data)
     mymkdir(path)
     path = '{}/{}-layer'.format(path, args.num_layers)
+    mymkdir(path)
+    path = '{}/{}'.format(path, args.NetID)
     mymkdir(path)
     args.path = path
 

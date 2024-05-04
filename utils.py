@@ -10,7 +10,6 @@ from torch.utils.data.dataloader import _SingleProcessDataLoaderIter
 import torch.nn.functional as F
 from torch import optim
 from torch.optim import lr_scheduler
-import torchvision.transforms as transforms
 from typing import Sized, Iterator
 
 
@@ -261,16 +260,6 @@ def readinfo(filename, anotherfile=None):
     return input_size, output_size, embedding_size, hidden_size, z, hermi, diago, restr, scale, real, double
 
 
-def augmentation(crop_size=None, mean_std=None):
-    transform = []
-    if crop_size is not None:
-        transform.append(transforms.CenterCrop(crop_size))
-    transform.append(transforms.ToTensor())
-    if mean_std is not None:
-        transform.append(transforms.Normalize(mean=mean_std[0], std=mean_std[1]))
-    return transform
-
-
 def save_checkpoint(state, is_best, filename, args):
     torch.save(state, filename)
     if is_best:
@@ -342,16 +331,6 @@ def emb_hid_size_wrapper(model):
     for m in module:
         size_list.append(m.size)
     return size_list[0], tuple(size_list[1:-1])
-
-
-def compute_grads(module, order=2):
-    total_norm, count = 0., 0
-    for p in module.parameters():
-        count += p.numel()
-        param_norm = p.grad.detach().data.norm(order)
-        total_norm += param_norm.item() ** order
-    total_norm = total_norm ** (1. / order)
-    return total_norm, total_norm / count
 
 
 def myceil(a, precision: int = 0):

@@ -38,8 +38,8 @@ def Ham(k, L):
     return H
 
 
-def Noise(k, L, strength=(1., 0., 0.)):
-    H = torch.diag_embed((2 * torch.rand(L ** 2) - 1) * strength[0]).type(torch.complex64)
+def Noise(L, amount, strength=(1., 0., 0.)):
+    H = torch.diag_embed((2 * torch.rand(amount, L ** 2) - 1) * strength[0]).type(torch.complex64)
     for x in range(L):
         for y in range(L):
             n = l2c(x, y, L)
@@ -47,14 +47,34 @@ def Noise(k, L, strength=(1., 0., 0.)):
             ny = l2c(x, y + 1, L)
             n1 = l2c(x + 1, y + 1, L)
             n2 = l2c(x + 1, y - 1, L)
-            disorder = (2 * torch.rand(2) - 1) * strength[1]
-            H[nx, n] = H[nx, n] + (-1) ** y + disorder[0]
-            H[n, nx] = H[n, nx] + (-1) ** y + disorder[0]
-            H[ny, n] = H[ny, n] + 1. + (-1) ** y * (1 - k) + disorder[1]
-            H[n, ny] = H[n, ny] + 1. + (-1) ** y * (1 - k) + disorder[1]
-            disorder = (2 * torch.rand(2) - 1) * strength[2]
-            H[n1, n] = H[n1, n] + 1j * (-1) ** y * k / 2 + disorder[0]
-            H[n, n1] = H[n, n1] - 1j * (-1) ** y * k / 2 + disorder[0]
-            H[n2, n] = H[n2, n] - 1j * (-1) ** y * k / 2 + disorder[1]
-            H[n, n2] = H[n, n2] + 1j * (-1) ** y * k / 2 + disorder[1]
-    return H
+            disorder = ((2 * torch.rand(4, amount, dtype=torch.complex64) - 1) *
+                        torch.tensor([[strength[1]], [strength[1]], [strength[2]], [strength[2]]]))
+            H[:, nx, n] = disorder[0]
+            H[:, n, nx] = disorder[0].conj()
+            H[:, ny, n] = disorder[1]
+            H[:, n, ny] = disorder[1].conj()
+            H[:, n1, n] = disorder[2]
+            H[:, n, n1] = disorder[2].conj()
+            H[:, n2, n] = disorder[3]
+            H[:, n, n2] = disorder[3].conj()
+    return H.unsqueeze(1)   # (amount, 1, L ** 2, L ** 2)
+
+
+def nnn_mask(L):
+    m = torch.eye(L ** 2, dtype=torch.complex64)
+    for x in range(L):
+        for y in range(L):
+            n = l2c(x, y, L)
+            nx = l2c(x + 1, y, L)
+            ny = l2c(x, y + 1, L)
+            n1 = l2c(x + 1, y + 1, L)
+            n2 = l2c(x + 1, y - 1, L)
+            m[nx, n] = m[nx, n] + 1.
+            m[n, nx] = m[n, nx] + 1.
+            m[ny, n] = m[ny, n] + 1.
+            m[n, ny] = m[n, ny] + 1.
+            m[n1, n] = m[n1, n] + 1.
+            m[n, n1] = m[n, n1] + 1.
+            m[n2, n] = m[n2, n] + 1.
+            m[n, n2] = m[n, n2] + 1.
+    return m
