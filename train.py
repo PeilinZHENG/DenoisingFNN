@@ -261,8 +261,10 @@ def train(tra_ldr, target, net, criterion, optimizer, epoch, args):
         # compute output
         output = net(data)
         # print(output[0])
-        if args.norm: output, target = output / norm, target / norm
-        loss = criterion(output, target)
+        if args.norm:
+            loss = criterion(output / norm, target / norm)
+        else:
+            loss = criterion(output, target)
 
         # measure accuracy and record loss
         losses.update(loss.item(), data.shape[0])
@@ -302,8 +304,10 @@ def validate(val_ldr, target, net, criterion, args):
 
             # compute output
             output = net(data)
-            if args.norm: output, target = output / norm, target / norm
-            loss = criterion(output, target)
+            if args.norm:
+                loss = criterion(output / norm, target / norm)
+            else:
+                loss = criterion(output, target)
 
             # measure accuracy and record loss
             losses.update(loss.item(), data.shape[0])
