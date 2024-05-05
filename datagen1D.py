@@ -64,10 +64,10 @@ if __name__ == '__main__':
 
     L = 80
 
-    TYPE = 'train'
-    amount = 20000
+    TYPE = 'test'
+    amount = 2000
     strength = (.1, .05, .01)
-    noise_type = 'normal'
+    noise_type = 'uniform'
 
     # torch.manual_seed(0)
 
