@@ -2,7 +2,8 @@ import time
 import torch
 import torch.multiprocessing as mp
 from functools import partial
-from utils import mymkdir
+from utils import mymkdir, sample
+
 
 def pbc(x, L):
     return x % L
@@ -23,17 +24,18 @@ def Ham(kappa, alpha, L):
     return H   # (L, L)
 
 
-def Noise(L, amount, strength=(1., 0., 0.)):
-    H = torch.diag_embed((2 * torch.rand(amount, L) - 1) * strength[0]).type(torch.complex64)
+def Noise(L, amount, dist, strength=(1., 0., 0.)):
+    H = torch.diag_embed(sample((amount, L), dist, strength[0])).type(torch.complex64)
     for x in range(L):
         x1 = pbc(x + 1, L)
         x2 = pbc(x + 2, L)
-        disorder = (2 * torch.rand(2, amount, dtype=torch.complex64) - 1) * torch.tensor([[strength[1]], [strength[2]]])
+        disorder = sample((2, amount), dist, torch.tensor(strength[1:])[:, None], dtype=torch.complex64)
         H[:, x, x1] = disorder[0]
         H[:, x1, x] = disorder[0].conj()
         H[:, x, x2] = disorder[1]
         H[:, x2, x] = disorder[1].conj()
-    return H.unsqueeze(1)   # (amount, 1, L, L)
+    norm = torch.sqrt(torch.mean(torch.abs(H) ** 2, dim=(1, 2)))
+    return H.unsqueeze(1), norm   # (amount, 1, L, L)  (amount,)
 
 
 def nnn_mask(L):
@@ -62,10 +64,10 @@ if __name__ == '__main__':
 
     L = 80
 
-    TYPE = 'test'
-    amount = 2000
-    strength = (.1, .1, .1)
-    noise_type = 'uniform'
+    TYPE = 'train'
+    amount = 20000
+    strength = (.1, .05, .01)
+    noise_type = 'normal'
 
     # torch.manual_seed(0)
 
@@ -76,23 +78,28 @@ if __name__ == '__main__':
 
     t = time.time()
 
-    Hs = Noise(L, amount, strength=strength)
+    Hs, norms = Noise(L, amount, noise_type, strength)
 
-    # Hs = []
+    # Hs, norms = [], []
     # mp.set_start_method('fork', force=True)
     # pool = mp.Pool(processes=processors)
     # res = pool.imap(partial(Noise, L=L), amount * torch.ones(processors, dtype=torch.int32))
-    # for h in res:
+    # for (h, l) in res:
     #     Hs.append(h)
+    #     norms.append(l)
     # pool.close()
     # pool.join()
-    # Hs = torch.cat(Hs, dim=0).unsqueeze(1)  # (amount * processors, 1, L ** 2, L ** 2)
+    # Hs = torch.cat(Hs, dim=0).unsqueeze(1)  # (amount * processors, 1, L, L)
+    # norms = torch.cat(norms, dim=0)         # (amount * processors,)
 
     delta_t = time.time() - t
-    print(delta_t, '\n', L, Hs.shape, strength)
+    print(delta_t, '\n', L, Hs.shape, norms.shape, strength)
     f = open('{}/info.txt'.format(path), 'w')
-    f.write('time={}\nL={}\ndataset.shape={}\nstrength={}'.format(delta_t, L, Hs.shape, strength))
+    f.write(f'time={delta_t}\nL={L}\ndataset.shape={Hs.shape}\nnorms.shape={norms.shape}\nstrength={strength}')
     f.close()
 
     # save
-    torch.save(Hs, '{}/dataset.pt'.format(path))  # (amount * processors, 1, L ** 2, L ** 2)
+    torch.save(Hs, '{}/dataset.pt'.format(path))  # (amount, 1, L, L)
+    torch.save(norms, '{}/norms.pt'.format(path))  # (amount,)
+
+    print(norms)

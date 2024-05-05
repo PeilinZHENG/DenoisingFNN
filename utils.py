@@ -10,7 +10,7 @@ from torch.utils.data.dataloader import _SingleProcessDataLoaderIter
 import torch.nn.functional as F
 from torch import optim
 from torch.optim import lr_scheduler
-from typing import Sized, Iterator
+from typing import Sized, Iterator, Union
 
 
 def Optimizer(opt, params, lr=1e-3, weight_decay=0., momentum=0., betas=(0.9, 0.999), max_iter=20):
@@ -97,14 +97,19 @@ def singleScheduler(sch, optimizer, base_lr=1e-3, max_lr=1., gamma=1., factor=0.
 
 
 class LoadData(Dataset):
-    def __init__(self, dataload, Ht, z):
+    def __init__(self, dataload, Ht, z, norms=None):
         self.dataload = dataload
         self.Ht = Ht
         self.z = torch.diag_embed(z[:, None].tile(1, Ht.shape[-1])) # (count, size, size)
+        self.norms = norms
 
     def __getitem__(self, index):
         H = self.dataload[index] + self.Ht # (1, size, size)
-        return torch.linalg.inv(self.z - H)  # (count, size, size)
+        G = torch.linalg.inv(self.z - H)  # (count, size, size)
+        if self.norms:
+            return G, self.norms[index]
+        else:
+            return G
 
     def __len__(self):
         return self.dataload.shape[0]
@@ -325,6 +330,15 @@ def adjust_learning_rate(optimizer, init_lr, epoch, args):
 
 def H2G(H, z):
     return torch.linalg.inv(torch.diag_embed(z[:, None].tile(1, H.shape[-1])) - H)
+
+
+def sample(size: tuple, dist: str, strength: Union[float, torch.Tensor], dtype=torch.float32, device='cpu'):
+    if dist == 'normal':
+        # temp = torch.empty(size, dtype=dtype, device=device)
+        # torch.normal(mean=torch.zeros(size), std=strength, out=temp)
+        return torch.randn(size, dtype=dtype, device=device) * strength
+    else:
+        return (2 * torch.rand(size, dtype=dtype, device=device) - 1) * strength
 
 
 def emb_hid_size_wrapper(model):
