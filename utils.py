@@ -106,10 +106,10 @@ class LoadData(Dataset):
     def __getitem__(self, index):
         H = self.dataload[index] + self.Ht # (1, size, size)
         G = torch.linalg.inv(self.z - H)  # (count, size, size)
-        if self.norms:
-            return G, self.norms[index]
-        else:
+        if self.norms is None:
             return G
+        else:
+            return G, self.norms[index]
 
     def __len__(self):
         return self.dataload.shape[0]

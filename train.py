@@ -29,6 +29,8 @@ parser.add_argument('-b', '--batch-size', default=4096, type=int, metavar='N',
                     help='mini-batch size (default: 4096), this is the total '
                          'batch size of all GPUs on the current node when '
                          'using Data Parallel or Distributed Data Parallel')
+parser.add_argument('--norm', action='store_true',
+                    help='loss with normalization factor')
 parser.add_argument('--opt', default='SGD', type=str, metavar='OPT',
                     help='optimizer name')
 parser.add_argument('--lr', default=1e-3, type=float,
@@ -115,10 +117,10 @@ def main(args):
         args.z_imag, args.count, args.num_layers, args.input_size, args.hidden_size))
     args.f.write('diago={}\trestr={}\treal={}\tinit_bound={}\tdrop={}\tdisor={}\tdouble={}\n'.format(
         args.diago, args.restr, args.real, args.init_bound, args.drop, args.disor, args.double))
-    args.f.write('opt={}\tlr={}\tbetas={}\twd={}\tsch={}\tgamma={}\tstep_size={}\tseed={}\n'.format(
-        args.opt, args.lr, args.betas, args.wd, args.sch, args.gamma, args.ss, args.seed))
-    args.f.write('dataset={}\tdevice={}\tworkers={}\tepochs={}\tstart_epoch={}\tbatch_size={}\n'.format(
-        args.data, args.device, args.workers, args.epochs, args.start_epoch, args.batch_size))
+    args.f.write('norm={}\topt={}\tlr={}\tbetas={}\twd={}\tsch={}\tgamma={}\tstep_size={}\tseed={}\n'.format(
+        args.norm, args.opt, args.lr, args.betas, args.wd, args.sch, args.gamma, args.ss, args.seed))
+    args.f.write('dim={}\tdataset={}\tdevice={}\tworkers={}\tepochs={}\tstart_epoch={}\tbatch_size={}\n'.format(
+        args.dim, args.data, args.device, args.workers, args.epochs, args.start_epoch, args.batch_size))
     args.f.write('pretrained={}\n'.format(args.pretrained))
     args.f.write('resume={}\n\n'.format(args.resume))
     args.f.flush()
@@ -197,8 +199,13 @@ def main_worker(args):
 
     traindata = torch.load('datasets/{}/train/dataset.pt'.format(args.data))
     valdata = torch.load('datasets/{}/test/dataset.pt'.format(args.data))
-    tra_ds = LoadData(traindata, Ht, z)
-    val_ds = LoadData(valdata, Ht, z)
+    if args.norm:
+        trainnorms = torch.load('datasets/{}/train/norms.pt'.format(args.data))
+        valnorms = torch.load('datasets/{}/test/norms.pt'.format(args.data))
+    else:
+        trainnorms, valnorms = None, None
+    tra_ds = LoadData(traindata, Ht, z, trainnorms)
+    val_ds = LoadData(valdata, Ht, z, valnorms)
     tra_ldr = DataLoader(tra_ds, batch_size=args.batch_size, shuffle=True, num_workers=args.workers, pin_memory=True)
     val_ldr = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=args.workers, pin_memory=True)
     temp = f'tra_ds:{len(tra_ds)}\ttra_ldr:{len(tra_ldr)}\tval_ds:{len(val_ds)}\tval_ldr:{len(val_ldr)}'
@@ -245,11 +252,16 @@ def train(tra_ldr, target, net, criterion, optimizer, epoch, args):
 
     end = time.time()
     for i, data in enumerate(tra_ldr):
-        data = data.to(args.device, non_blocking=True)   # (bz, count, size, size)
+        if args.norm:
+            norm = data[1].to(args.device, non_blocking=True)  # (bz,)
+            data = data[0].to(args.device, non_blocking=True)  # (bz, count, size, size)
+        else:
+            data = data.to(args.device, non_blocking=True)   # (bz, count, size, size)
 
         # compute output
         output = net(data)
         # print(output[0])
+        if args.norm: output, target = output / norm, target / norm
         loss = criterion(output, target)
 
         # measure accuracy and record loss
@@ -282,10 +294,15 @@ def validate(val_ldr, target, net, criterion, args):
     with torch.no_grad():
         end = time.time()
         for i, data in enumerate(val_ldr):
-            data = data.to(args.device, non_blocking=True)  # (bz, count, size, size)
+            if args.norm:
+                norm = data[1].to(args.device, non_blocking=True)  # (bz,)
+                data = data[0].to(args.device, non_blocking=True)  # (bz, count, size, size)
+            else:
+                data = data.to(args.device, non_blocking=True)  # (bz, count, size, size)
 
             # compute output
             output = net(data)
+            if args.norm: output, target = output / norm, target / norm
             loss = criterion(output, target)
 
             # measure accuracy and record loss
