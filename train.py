@@ -253,7 +253,7 @@ def train(tra_ldr, target, net, criterion, optimizer, epoch, args):
     end = time.time()
     for i, data in enumerate(tra_ldr):
         if args.norm:
-            norm = data[1].to(args.device, non_blocking=True)  # (bz,)
+            norm = data[1][:, None, None, None].to(args.device, non_blocking=True)  # (bz, 1, 1, 1)
             data = data[0].to(args.device, non_blocking=True)  # (bz, count, size, size)
         else:
             data = data.to(args.device, non_blocking=True)   # (bz, count, size, size)
@@ -295,7 +295,7 @@ def validate(val_ldr, target, net, criterion, args):
         end = time.time()
         for i, data in enumerate(val_ldr):
             if args.norm:
-                norm = data[1].to(args.device, non_blocking=True)  # (bz,)
+                norm = data[1][:, None, None, None].to(args.device, non_blocking=True)  # (bz, 1, 1, 1)
                 data = data[0].to(args.device, non_blocking=True)  # (bz, count, size, size)
             else:
                 data = data.to(args.device, non_blocking=True)  # (bz, count, size, size)
