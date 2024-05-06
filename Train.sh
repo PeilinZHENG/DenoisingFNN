@@ -1,5 +1,5 @@
 ## Parameters of GPU
-gpu=2
+gpu=4
 threads=8
 
 # Parameters of Hamiltonian
@@ -8,17 +8,17 @@ dim=2
 data=Chern_${L}_uniform
 
 # Parameters of FNN
-NetID=0
+NetID=1
 z_imag=1e-3
 count=51
-num_layers=2
+num_layers=6
 if [ $dim == 1 ]
 then
   input_size=$L
 else
   input_size=$(($L*$L))
 fi
-hidden_size=64
+hidden_size=64,36,16,36,64
 restr=False       # False: fc, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
 diago=False       # True, False, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
 bound=0.1         # initial bound
@@ -34,11 +34,11 @@ gamma=0.5
 ss=20
 seed=0
 
-epochs=101
+epochs=1001
 workers=8
 batchsize=256
-print_freq=10
-save_freq=10
+print_freq=20
+save_freq=100
 
 
 ## paths
