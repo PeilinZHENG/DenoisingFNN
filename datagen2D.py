@@ -96,9 +96,9 @@ if __name__ == '__main__':
 
     L = 10
 
-    TYPE = 'train'
-    amount = 20000
-    strength = (.1, .05, .01)
+    TYPE = 'test'
+    amount = 2000
+    strength = (.05, .05, .01)
     noise_type = 'normal'
 
     # torch.manual_seed(0)
@@ -129,9 +129,9 @@ if __name__ == '__main__':
     f = open('{}/info.txt'.format(path), 'w')
     f.write(f'time={delta_t}\nL={L}\ndataset.shape={Hs.shape}\nnorms.shape={norms.shape}\nstrength={strength}')
     f.close()
+    print(norms)
 
     # save
     torch.save(Hs, '{}/dataset.pt'.format(path))  # (amount, 1, L ** 2, L ** 2)
     torch.save(norms, '{}/norms.pt'.format(path))  # (amount,)
 
-    print(norms)

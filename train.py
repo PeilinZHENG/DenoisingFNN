@@ -100,7 +100,7 @@ if args.dim == 1:
 else:
     from datagen2D import Ham
     L = round(math.sqrt(args.input_size))
-    Ht_para = (1,)
+    Ht_para = (0.75,)
 
 best_loss = 1e10
 
@@ -141,7 +141,7 @@ def main_worker(args):
     print("Use GPU: {} for training".format(args.gpu))
 
     # create model
-    z = torch.linspace(-1, 1, args.count) + 1j * args.z_imag
+    z = torch.linspace(-2, 2, args.count) + 1j * args.z_imag
     torch.save(z, '{}/z.pt'.format(args.path))
     model = FNN(z, args.num_layers, args.input_size, args.hidden_size, True, args.diago, args.restr, args.real,
                 args.init_bound, args.drop, args.disor, args.double)
