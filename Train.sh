@@ -1,24 +1,24 @@
 ## Parameters of GPU
-gpu=1
+gpu=3
 threads=8
 
 # Parameters of Hamiltonian
-L=80
-dim=1
-data=quasi_${L}_uniform
+L=10
+dim=2
+data=Chern_${L}_uniform
 
 # Parameters of FNN
-NetID=single_z_0
+NetID=single_z_2
 z_imag=1e-3
 count=1
-num_layers=6
+num_layers=2
 if [ $dim == 1 ]
 then
   input_size=$L
 else
   input_size=$(($L*$L))
 fi
-hidden_size=64,36,16,36,64
+hidden_size=64
 restr=False       # False: fc, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
 diago=False       # True, False, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
 bound=0.1         # initial bound

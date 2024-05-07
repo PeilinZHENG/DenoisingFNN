@@ -142,7 +142,7 @@ def main_worker(args):
 
     # create model
     if args.NetID.startswith('single_z'):
-        z = torch.tensor([0.]) + 1j * args.z_imag
+        z = torch.tensor([2.]) + 1j * args.z_imag
     else:
         z = torch.linspace(-2, 2, args.count) + 1j * args.z_imag
     torch.save(z, '{}/z.pt'.format(args.path))
