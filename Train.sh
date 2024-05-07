@@ -1,16 +1,16 @@
 ## Parameters of GPU
-gpu=4
+gpu=1
 threads=8
 
 # Parameters of Hamiltonian
-L=10
-dim=2
-data=Chern_${L}_uniform
+L=80
+dim=1
+data=quasi_${L}_uniform
 
 # Parameters of FNN
-NetID=1
+NetID=single_z_0
 z_imag=1e-3
-count=51
+count=1
 num_layers=6
 if [ $dim == 1 ]
 then
@@ -34,11 +34,11 @@ gamma=0.5
 ss=20
 seed=0
 
-epochs=1001
+epochs=101
 workers=8
 batchsize=256
-print_freq=20
-save_freq=100
+print_freq=10
+save_freq=10
 
 
 ## paths

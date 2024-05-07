@@ -104,8 +104,8 @@ class LoadData(Dataset):
         self.norms = norms
 
     def __getitem__(self, index):
-        H = self.dataload[index] + self.Ht # (1, size, size)
-        G = torch.linalg.inv(self.z - H)  # (count, size, size)
+        H = self.dataload[index] + self.Ht   # (1, size, size)
+        G = torch.linalg.inv(self.z - H)     # (count, size, size)
         if self.norms is None:
             return G
         else:
