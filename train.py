@@ -1,10 +1,8 @@
 import argparse
 import time
 import warnings
-import math
 
-import torch.nn as nn
-import torch.optim
+from torch import nn
 
 from utils import *
 from fnn import FNN, ComplexMSELoss
@@ -23,7 +21,7 @@ parser.add_argument('-j', '--workers', default=32, type=int, metavar='N',
                     help='number of data loading workers (default: 32)')
 parser.add_argument('--epochs', default=101, type=int, metavar='N',
                     help='number of total epochs to run')
-parser.add_argument('--start-epoch', default=0, type=int, metavar='N',
+parser.add_argument('--start_epoch', default=0, type=int, metavar='N',
                     help='manual epoch number (useful on restarts)')
 parser.add_argument('-b', '--batch-size', default=4096, type=int, metavar='N',
                     help='mini-batch size (default: 4096), this is the total '

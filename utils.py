@@ -7,7 +7,6 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset, Sampler, DataLoader, _utils
 from torch.utils.data.dataloader import _SingleProcessDataLoaderIter
-import torch.nn.functional as F
 from torch import optim
 from torch.optim import lr_scheduler
 from typing import Sized, Iterator, Union
