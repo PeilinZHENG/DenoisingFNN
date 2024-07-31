@@ -15,13 +15,13 @@ torch.set_num_threads(threads)
 torch.manual_seed(4396)
 
 # parameters
-L = 12
-dim = 2
+L = 144
+dim = 1
 z_imag = 1e-3
 count = 1
-num_layers = 6
+num_layers = 8
 input_size = L if dim == 1 else L * L
-hidden_size = (100,64,36,64,100)
+hidden_size = (100,64,36,16,36,64,100)
 restr = False  # False: fc, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
 diago = False  # True, False, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
 init_bound = 1  # initial bound
@@ -53,7 +53,7 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     if count <= 1:
-        z = torch.tensor([1.], device=device) + 1j * z_imag
+        z = torch.tensor([2.], device=device) + 1j * z_imag
     else:
         z = torch.linspace(-2, 2, count, device=device) + 1j * z_imag
     model = FNN(z, num_layers, input_size, hidden_size, True, diago, restr, real, init_bound, drop, disor, double)
@@ -81,7 +81,7 @@ def main():
         # compute gradient and do SGD step
         optimizer.zero_grad()
         loss.backward()
-        nn.utils.clip_grad_norm_(model.parameters(), 10.)
+        nn.utils.clip_grad_norm_(model.parameters(), 1.)
         optimizer.step()
 
         # scheduler the learning rate
