@@ -43,6 +43,36 @@ class FNN(Abstract):
         return g
 
 
+class RFNN(Abstract):
+    def __init__(self, z: torch.Tensor, num_layers: int, input_size: int, hidden_size: Union[int, tuple, None] = None,
+                 hermi: bool = True, diago: Union[bool, int, tuple] = False, restr: Union[bool, int, tuple] = False,
+                 real: bool = False, init_bound: float = 1., drop: float = 0., sigma: float = 0., double: bool = False,
+                 fixed: bool = False):
+        super(RFNN, self).__init__(z)
+        self.fixed = fixed
+        hidden_size, diago, restr = self.parameters_wrapper(hidden_size, input_size, diago, restr, num_layers)
+
+        self.layers = nn.ModuleList()
+        s = input_size
+        for hs, d, r in zip(hidden_size, diago, restr):
+            self.layers.append(GLayer(s, hs, hermi, d, r, real, drop, sigma, init_bound, double))
+            s = self.layers[-1].size
+
+        self.tgt = None
+
+    def z_wrapper(self, z, size):
+        return torch.diag_embed(z[:, None].tile(1, size))  # (count, size, size)
+
+    def init_tgt(self):
+        for i in range(len(self.layers) - 1, -1, -1):
+            self.tgt = self.layers[i](self.tgt, self.z, rev=True)
+
+    def forward(self, h):
+        if self.tgt is None:
+            self.init_tgt()
+        return (self.z_wrapper(self.z, h.shape[-1]) - h - self.tgt).inverse()
+
+
 
 
 
@@ -328,9 +358,18 @@ class GLayer(nn.Module):
                 # hb = hb * torch.matmul(mask.T, mask) / torch.sqrt(self.probs)
         return tw, hb
 
-    def forward(self, g, z):
+    def rev_tgt(self, tgt, z, tw, hb):
+        if tgt is None:
+            return tw @ (self.z_bias(z) - hb).inverse() @ tw.mH
+        else:
+            return tw @ (self.z_bias(z) - hb - tgt).inverse() @ tw.mH
+
+    def forward(self, g, z, rev=False):
         tw, hb = self.train_wrap(self.t_weight(), self.h_bias())
-        return torch.linalg.inv(self.z_bias(z) - hb - tw.mH @ g @ tw)
+        if rev:
+            return self.rev_tgt(g, z, tw, hb)
+        else:
+            return torch.linalg.inv(self.z_bias(z) - hb - tw.mH @ g @ tw)
 
     def extra_repr(self) -> str:
         try:
