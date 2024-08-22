@@ -11,7 +11,10 @@ class Abstract(nn.Module):
 
     def parameters_wrapper(self, hidden_size, output_size, diago, restr, length):
         if type(hidden_size) is tuple:
-            hidden_size = [*hidden_size, output_size]
+            if output_size is not None:
+                hidden_size = [*hidden_size, output_size]
+        elif output_size is None:
+            hidden_size = [hidden_size] * length
         else:
             hidden_size = [hidden_size] * (length - 1) + [output_size]
         if type(diago) is not tuple:
@@ -50,7 +53,15 @@ class RFNN(Abstract):
                  fixed: bool = False):
         super(RFNN, self).__init__(z)
         self.fixed = fixed
-        hidden_size, diago, restr = self.parameters_wrapper(hidden_size, input_size, diago, restr, num_layers)
+        self.hermi = hermi
+        if type(diago) is tuple:
+            self.diago = diago[0]
+            diago = diago[1:]
+        else:
+            self.diago = diago
+        hidden_size, diago, restr = self.parameters_wrapper(hidden_size, None, diago, restr, num_layers)
+
+        self.tgt = None
 
         self.layers = nn.ModuleList()
         s = input_size
@@ -58,10 +69,90 @@ class RFNN(Abstract):
             self.layers.append(GLayer(s, hs, hermi, d, r, real, drop, sigma, init_bound, double))
             s = self.layers[-1].size
 
-        self.tgt = None
+        self.cdtype = self.layers[0].cdtype
+        if not self.fixed:
+            dtype = self.layers[0].dtype
+            bound = init_bound / math.sqrt(input_size)
+            if self.diago:
+                if self.hermi:
+                    self.h0 = nn.Parameter(torch.zeros(input_size, dtype=torch.float64 if double else torch.float32))
+                else:
+                    self.h0 = nn.Parameter(torch.zeros(input_size, dtype=dtype))
+                if type(self.diago) is int:
+                    b_index = torch.arange(input_size)
+                    if self.diago % 2 == 0:
+                        a_float = math.sqrt(input_size)
+                        a = int(a_float)
+                        if abs(a_float - a) > 1e-6:
+                            self.diago -= 1
+                    if self.diago == 1:
+                        a_index = self.pbc(b_index + 1, input_size)
+                        if not self.hermi:
+                            a_index = torch.cat((self.pbc(b_index - 1, input_size), a_index))
+                    elif self.diago == 3:
+                        a_index = torch.cat((self.pbc(b_index + 1, input_size), self.pbc(b_index + 2, input_size)))
+                        b_index = b_index.tile(2)
+                        if not self.hermi:
+                            temp = torch.cat((self.pbc(b_index - 2, input_size), self.pbc(b_index - 1, input_size)))
+                            a_index = torch.cat((temp, a_index))
+                            b_index = b_index.tile(2)
+                    else:
+                        x, y = torch.arange(a).tile(a), torch.arange(a).repeat_interleave(a)
+                        ix1, iy1 = self.l2c(self.pbc(x + 1, a), y, a), self.l2c(x, self.pbc(y + 1, a), a)
+                        if not self.hermi:
+                            ix_1, iy_1 = self.l2c(self.pbc(x - 1, a), y, a), self.l2c(x, self.pbc(y - 1, a), a)
+                        if self.diago == 2:
+                            a_index = torch.cat((ix1, iy1))
+                            b_index = b_index.tile(2)
+                            if not self.hermi:
+                                a_index = torch.cat((ix_1, iy_1, a_index))
+                                b_index = b_index.tile(2)
+                        elif self.diago == 4:
+                            ix1y1 = self.l2c(self.pbc(x + 1, a), self.pbc(y + 1, a), a)
+                            ix1y_1 = self.l2c(self.pbc(x + 1, a), self.pbc(y - 1, a), a)
+                            a_index = torch.cat((ix1y_1, ix1, ix1y1, iy1))
+                            b_index = b_index.tile(4)
+                            if not self.hermi:
+                                ix_1y_1 = self.l2c(self.pbc(x - 1, a), self.pbc(y - 1, a), a)
+                                ix_1y1 = self.l2c(self.pbc(x - 1, a), self.pbc(y + 1, a), a)
+                                a_index = torch.cat((ix_1y1, ix_1, ix_1y_1, iy_1, a_index))
+                                b_index = b_index.tile(2)
+                        else:
+                            raise NameError('Wrong diago!')
+                    self.h0_idx = (a_index, b_index)
+                    self.h0od = nn.Parameter(torch.zeros(len(b_index), dtype=dtype))
+                    nn.init.uniform_(self.h0od, -bound, bound)
+            elif self.hermi:
+                self.h0_idx = tuple(torch.triu_indices(input_size, input_size, offset=1))
+                self.h0 = nn.Parameter(torch.zeros(input_size, dtype=torch.float64 if double else torch.float32))
+                self.h0od = nn.Parameter(torch.zeros(int(input_size * (input_size - 1) / 2), dtype=dtype))
+                nn.init.uniform_(self.h0od, -bound, bound)
+            else:
+                self.h0 = nn.Parameter(torch.zeros((input_size, input_size), dtype=dtype))
+            nn.init.uniform_(self.h0, -bound, bound)
+
+    def l2c(self, x, y, L):
+        return x + y * L
+
+    def pbc(self, x, L):
+        return x % L
 
     def z_wrapper(self, z, size):
         return torch.diag_embed(z[:, None].tile(1, size))  # (count, size, size)
+
+    def h_wrapper(self):
+        if self.diago:
+            b = torch.diag_embed(self.h0.type(self.cdtype))
+            if type(self.diago) is int:
+                b = b.index_put(self.h0_idx, self.h0od.type(self.cdtype))
+                if self.hermi:
+                    b = b + b.mH
+        elif self.hermi:
+            b = torch.diag_embed(self.h0.type(self.cdtype)).index_put(self.h0_idx, self.h0od.type(self.cdtype))
+            b = b + b.mH
+        else:
+            b = self.h0.type(self.cdtype)
+        return b
 
     def init_tgt(self):
         for i in range(len(self.layers) - 1, -1, -1):
@@ -70,7 +161,9 @@ class RFNN(Abstract):
     def forward(self, h):
         if self.tgt is None:
             self.init_tgt()
-        return (self.z_wrapper(self.z, h.shape[-1]) - h - self.tgt).inverse()
+        if not self.fixed:
+            h = h + self.h_wrapper()
+        return h + self.tgt
 
 
 
@@ -244,16 +337,16 @@ class GLayer(nn.Module):
                             b_index = b_index.tile(2)
                     else:
                         raise NameError('Wrong diago!')
-                self.h_index = (a_index, b_index)
+                self.h_idx = (a_index, b_index)
                 self.hod = nn.Parameter(torch.zeros(len(b_index), dtype=self.dtype))
                 nn.init.uniform_(self.hod, -bound, bound)
         elif self.hermi:
-            self.h_index = tuple(torch.triu_indices(output_size, output_size, offset=1))
-            self.h = nn.Parameter(torch.zeros(output_size, dtype=torch.float64 if double else torch.float32))
-            self.hod = nn.Parameter(torch.zeros(int(output_size * (output_size - 1) / 2), dtype=self.dtype))
+            self.h_idx = tuple(torch.triu_indices(self.size, self.size, offset=1))
+            self.h = nn.Parameter(torch.zeros(self.size, dtype=torch.float64 if double else torch.float32))
+            self.hod = nn.Parameter(torch.zeros(int(self.size * (self.size - 1) / 2), dtype=self.dtype))
             nn.init.uniform_(self.hod, -bound, bound)
         else:
-            self.h = nn.Parameter(torch.zeros((output_size, output_size), dtype=self.dtype))
+            self.h = nn.Parameter(torch.zeros((self.size, self.size), dtype=self.dtype))
         nn.init.uniform_(self.h, -bound, bound)
         # nn.init.zeros_(self.h)
 
@@ -338,11 +431,11 @@ class GLayer(nn.Module):
         if self.diago:
             b = torch.diag_embed(self.h.type(self.cdtype))
             if type(self.diago) is int:
-                b = b.index_put(self.h_index, self.hod.type(self.cdtype))
+                b = b.index_put(self.h_idx, self.hod.type(self.cdtype))
                 if self.hermi:
                     b = b + b.mH
         elif self.hermi:
-            b = torch.diag_embed(self.h.type(self.cdtype)).index_put(self.h_index, self.hod.type(self.cdtype))
+            b = torch.diag_embed(self.h.type(self.cdtype)).index_put(self.h_idx, self.hod.type(self.cdtype))
             b = b + b.mH
         else:
             b = self.h.type(self.cdtype)
