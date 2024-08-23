@@ -327,7 +327,7 @@ def adjust_learning_rate(optimizer, init_lr, epoch, args):
 
 
 def H2G(H, z):
-    return torch.linalg.inv(torch.diag_embed(z[:, None].tile(1, H.shape[-1])) - H)
+    return torch.linalg.inv(torch.diag_embed(z[:, None].tile(1, H.shape[-1])) - H)  # (count, size, size)
 
 
 def sample(size: tuple, dist: str, strength: Union[float, torch.Tensor], dtype=torch.float32, device='cpu'):

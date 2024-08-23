@@ -15,8 +15,8 @@ torch.set_num_threads(threads)
 torch.manual_seed(4396)
 
 # parameters
-L = 144
-dim = 1
+L = 12
+dim = 2
 z_imag = 1e-3
 count = 1
 num_layers = 8
@@ -30,7 +30,7 @@ disor = 0
 real = False
 double = True
 rev = False
-retH = False
+retH = True
 
 opt = 'Adam'
 lr = 1e-2
@@ -75,10 +75,10 @@ def main():
     scheduler = Scheduler(sch, optimizer, gamma=gamma, step_size=ss)
 
     # data and target
-    Ht = Ham(*Ht_para, L).to(device)
+    Ht = Ham(*Ht_para, L).to(device)   # (size, size)
     if double: Ht = Ht.type(torch.complex128)
-    Gt = H2G(Ht, z)
-    target = Ht if rev or retH else Gt  # (count, size, size)
+    Gt = H2G(Ht, z)        # (count, size, size)
+    target = Ht if rev or retH else Gt
 
     for epoch in range(epochs):
         model.train()
