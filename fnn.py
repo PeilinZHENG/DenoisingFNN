@@ -30,8 +30,10 @@ class Abstract(nn.Module):
 class FNN(Abstract):
     def __init__(self, z: torch.Tensor, num_layers: int, input_size: int, hidden_size: Union[int, tuple, None] = None,
                  hermi: bool = True, diago: Union[bool, int, tuple] = False, restr: Union[bool, int, tuple] = False,
-                 real: bool = False, init_bound: float = 1., drop: float = 0., sigma: float = 0., double: bool = False):
+                 real: bool = False, init_bound: float = 1., drop: float = 0., sigma: float = 0., double: bool = False,
+                 retH: bool = True):
         super(FNN, self).__init__(z)
+        self.retH = retH
         hidden_size, diago, restr = self.parameters_wrapper(hidden_size, input_size, diago, restr, num_layers)
 
         self.layers = nn.ModuleList()
@@ -41,9 +43,9 @@ class FNN(Abstract):
             s = self.layers[-1].size
 
     def forward(self, g):
-        for f in self.layers:
-            g = f(g, self.z)
-        return g
+        for i in range(len(self.layers) - 1):
+            g = self.layers[i](g, self.z)
+        return self.layers[-1](g, self.z, retH=self.retH)
 
 
 class RFNN(Abstract):
@@ -161,9 +163,8 @@ class RFNN(Abstract):
     def forward(self, h):
         if self.tgt is None:
             self.init_tgt()
-        if not self.fixed:
-            h = h + self.h_wrapper()
-        return h + self.tgt
+        h = h + self.tgt
+        return h if self.fixed else h + self.h_wrapper()
 
 
 
@@ -457,12 +458,11 @@ class GLayer(nn.Module):
         else:
             return tw @ (self.z_bias(z) - hb - tgt).inverse() @ tw.mH
 
-    def forward(self, g, z, rev=False):
+    def forward(self, g, z, rev=False, retH=False):
         tw, hb = self.train_wrap(self.t_weight(), self.h_bias())
-        if rev:
-            return self.rev_tgt(g, z, tw, hb)
-        else:
-            return torch.linalg.inv(self.z_bias(z) - hb - tw.mH @ g @ tw)
+        if rev: return self.rev_tgt(g, z, tw, hb)
+        H = hb + tw.mH @ g @ tw
+        return H if retH else (self.z_bias(z) - H).inverse()
 
     def extra_repr(self) -> str:
         try:

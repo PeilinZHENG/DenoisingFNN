@@ -5,7 +5,7 @@ import warnings
 from torch import nn
 
 from utils import *
-from fnn import FNN, ComplexMSELoss
+from fnn import FNN, RFNN, ComplexMSELoss
 
 warnings.filterwarnings('ignore')
 
@@ -79,6 +79,10 @@ parser.add_argument('--init_bound', default=1., type=float,
                     help='Initial bound')
 parser.add_argument('--double', action='store_true',
                     help='dtype = float / double')
+parser.add_argument('--rev', action='store_true',
+                    help='reverse FNN')
+parser.add_argument('--retH', action='store_true',
+                    help='return Hamiltonian')
 
 
 args = parser.parse_args()
@@ -111,8 +115,8 @@ def main(args):
     args.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     args.f = open('{}/info.txt'.format(args.path), 'w')
-    args.f.write('z_imag={}\tcount={}\tnum_layers={}\tinput_size={}\thidden_size={}\n'.format(
-        args.z_imag, args.count, args.num_layers, args.input_size, args.hidden_size))
+    args.f.write('z_imag={}\tcount={}\tnum_layers={}\tinput_size={}\thidden_size={}\trev={}\tretH={}\n'.format(
+        args.z_imag, args.count, args.num_layers, args.input_size, args.hidden_size, args.rev, args.retH))
     args.f.write('diago={}\trestr={}\treal={}\tinit_bound={}\tdrop={}\tdisor={}\tdouble={}\n'.format(
         args.diago, args.restr, args.real, args.init_bound, args.drop, args.disor, args.double))
     args.f.write('norm={}\topt={}\tlr={}\tbetas={}\twd={}\tsch={}\tgamma={}\tstep_size={}\tseed={}\n'.format(
@@ -144,8 +148,12 @@ def main_worker(args):
     else:
         z = torch.linspace(-2, 2, args.count) + 1j * args.z_imag
     torch.save(z, '{}/z.pt'.format(args.path))
-    model = FNN(z, args.num_layers, args.input_size, args.hidden_size, True, args.diago, args.restr, args.real,
-                args.init_bound, args.drop, args.disor, args.double)
+    if args.rev:
+        model = RFNN(z, args.num_layers, args.input_size, args.hidden_size, True, args.diago, args.restr,
+                     args.real, args.init_bound, args.drop, args.disor, args.double, False)
+    else:
+        model = FNN(z, args.num_layers, args.input_size, args.hidden_size, True, args.diago, args.restr,
+                    args.real, args.init_bound, args.drop, args.disor, args.double, args.retH)
     print(model)
     args.f.write('{}\n\n'.format(model))
     args.f.flush()
@@ -196,7 +204,7 @@ def main_worker(args):
     Ht = Ham(*Ht_para, L)
     if args.double: Ht = Ht.type(torch.complex128)
     torch.save(Ht, '{}/Ht.pt'.format(args.path))
-    target = H2G(Ht, z).to(args.device)   # (count, size, size)
+    target = Ht.to(args.device) if args.retH else H2G(Ht, z).to(args.device)   # (count, size, size)
 
     traindata = torch.load('datasets/{}/train/dataset.pt'.format(args.data))
     valdata = torch.load('datasets/{}/test/dataset.pt'.format(args.data))
@@ -205,8 +213,8 @@ def main_worker(args):
         valnorms = torch.load('datasets/{}/test/norms.pt'.format(args.data))
     else:
         trainnorms, valnorms = None, None
-    tra_ds = LoadData(traindata, Ht, z, trainnorms)
-    val_ds = LoadData(valdata, Ht, z, valnorms)
+    tra_ds = LoadData(traindata, Ht, z, trainnorms, args.rev)
+    val_ds = LoadData(valdata, Ht, z, valnorms, args.rev)
     tra_ldr = DataLoader(tra_ds, batch_size=args.batch_size, shuffle=True, num_workers=args.workers, pin_memory=True)
     val_ldr = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=args.workers, pin_memory=True)
     temp = f'tra_ds:{len(tra_ds)}\ttra_ldr:{len(tra_ldr)}\tval_ds:{len(val_ds)}\tval_ldr:{len(val_ldr)}'
