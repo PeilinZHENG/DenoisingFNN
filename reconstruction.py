@@ -1,6 +1,6 @@
 from torch import nn
 from utils import *
-from fnn import FNN, ComplexMSELoss
+from fnn import FNN, RFNN, ComplexMSELoss
 
 threads = 8
 os.environ['CUDA_VISIBLE_DEVICES'] = '0'
@@ -29,6 +29,8 @@ drop = 0
 disor = 0
 real = False
 double = True
+rev = False
+retH = False
 
 opt = 'Adam'
 lr = 1e-2
@@ -56,7 +58,12 @@ def main():
         z = torch.tensor([2.], device=device) + 1j * z_imag
     else:
         z = torch.linspace(-2, 2, count, device=device) + 1j * z_imag
-    model = FNN(z, num_layers, input_size, hidden_size, True, diago, restr, real, init_bound, drop, disor, double)
+    if rev:
+        model = RFNN(z, num_layers, input_size, hidden_size, True, diago, restr, real, init_bound, drop, disor, double,
+                     False)
+    else:
+        model = FNN(z, num_layers, input_size, hidden_size, True, diago, restr, real, init_bound, drop, disor, double,
+                    retH)
     print(z.cpu().numpy())
     print(model)
 
@@ -70,17 +77,21 @@ def main():
     # data and target
     Ht = Ham(*Ht_para, L).to(device)
     if double: Ht = Ht.type(torch.complex128)
-    target = H2G(Ht, z)  # (count, size, size)
+    Gt = H2G(Ht, z)
+    target = Ht if rev or retH else Gt  # (count, size, size)
 
     for epoch in range(epochs):
         model.train()
 
-        output = model(target)
+        output = model(Gt)
         loss = criterion(output, target)
 
         # compute gradient and do SGD step
         optimizer.zero_grad()
-        loss.backward()
+        if rev:
+            loss.backward(retain_graph=True)
+        else:
+            loss.backward()
         nn.utils.clip_grad_norm_(model.parameters(), 1.)
         optimizer.step()
 

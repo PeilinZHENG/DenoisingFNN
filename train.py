@@ -204,7 +204,7 @@ def main_worker(args):
     Ht = Ham(*Ht_para, L)
     if args.double: Ht = Ht.type(torch.complex128)
     torch.save(Ht, '{}/Ht.pt'.format(args.path))
-    target = Ht.to(args.device) if args.retH else H2G(Ht, z).to(args.device)   # (count, size, size)
+    target = Ht.to(args.device) if args.rev or args.retH else H2G(Ht, z).to(args.device)   # (count, size, size)
 
     traindata = torch.load('datasets/{}/train/dataset.pt'.format(args.data))
     valdata = torch.load('datasets/{}/test/dataset.pt'.format(args.data))
@@ -280,7 +280,10 @@ def train(tra_ldr, target, net, criterion, optimizer, epoch, args):
 
         # compute gradient and do SGD step
         optimizer.zero_grad()
-        loss.backward()
+        if args.rev:
+            loss.backward(retain_graph=True)
+        else:
+            loss.backward()
         nn.utils.clip_grad_norm_(net.parameters(), 10.)
         optimizer.step()
 
