@@ -162,7 +162,7 @@ class RFNN(Abstract):
             self.tgt = self.layers[i](self.tgt, self.z, rev=True)
 
     def forward(self, h):
-        if self.tgt is None: self.init_tgt()
+        self.init_tgt()
         h = h + self.tgt
         return h if self.fixed else h + self.h_wrapper()
 

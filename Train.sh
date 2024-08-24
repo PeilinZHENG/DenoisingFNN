@@ -55,7 +55,8 @@ python train.py \
   -t $threads -j $workers -b $batchsize -p $print_freq -s $save_freq --epochs $epochs --gpu $gpu --seed $seed \
   --z_imag $z_imag --count $count --num_layers $num_layers --input_size $input_size --hidden_size $hidden_size \
   --NetID $NetID --restr $restr --diago $diago --init_bound $bound --drop $drop --disor $disor \
-  --dim $dim --data $data --opt $opt --lr $lr --wd $wd --betas $betas --sch $sch --gamma $gamma --ss $ss
+  --dim $dim --data $data --opt $opt --lr $lr --wd $wd --betas $betas --sch $sch --gamma $gamma --ss $ss \
+  --retH
 
 
 

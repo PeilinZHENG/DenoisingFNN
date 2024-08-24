@@ -19,7 +19,7 @@ torch.autograd.set_detect_anomaly(True)
 L = 12
 dim = 2
 z_imag = 1e-3
-count = 1
+count = 20
 num_layers = 3
 input_size = L if dim == 1 else L * L
 hidden_size = (64,36,16)
@@ -32,7 +32,7 @@ real = False
 double = True
 rev = True
 retH = False
-fixed = True
+fixed = False
 
 opt = 'Adam'
 lr = 1e-2
@@ -89,10 +89,10 @@ def main():
         optimizer.zero_grad()
         if rev:
             loss = criterion(model(Ht), target)
-            loss.backward(retain_graph=True)
+            # loss.backward()
         else:
             loss = criterion(model(Gt), target)
-            loss.backward()
+        loss.backward()
         nn.utils.clip_grad_norm_(model.parameters(), 1.)
         optimizer.step()
 

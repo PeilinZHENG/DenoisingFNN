@@ -83,6 +83,8 @@ parser.add_argument('--rev', action='store_true',
                     help='reverse FNN')
 parser.add_argument('--retH', action='store_true',
                     help='return Hamiltonian')
+parser.add_argument('--fixed', action='store_true',
+                    help='fixed H0')
 
 
 args = parser.parse_args()
@@ -150,7 +152,7 @@ def main_worker(args):
     torch.save(z, '{}/z.pt'.format(args.path))
     if args.rev:
         model = RFNN(z, args.num_layers, args.input_size, args.hidden_size, True, args.diago, args.restr,
-                     args.real, args.init_bound, args.drop, args.disor, args.double, False)
+                     args.real, args.init_bound, args.drop, args.disor, args.double, args.fixed)
     else:
         model = FNN(z, args.num_layers, args.input_size, args.hidden_size, True, args.diago, args.restr,
                     args.real, args.init_bound, args.drop, args.disor, args.double, args.retH)
@@ -283,10 +285,10 @@ def train(tra_ldr, target, net, criterion, optimizer, epoch, args):
 
         # compute gradient and do SGD step
         optimizer.zero_grad()
-        if args.rev:
-            loss.backward(retain_graph=True)
-        else:
-            loss.backward()
+        # if args.rev:
+        #     loss.backward(retain_graph=True)
+        # else:
+        loss.backward()
         nn.utils.clip_grad_norm_(net.parameters(), 10.)
         optimizer.step()
 
