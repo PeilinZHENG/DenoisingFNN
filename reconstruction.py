@@ -13,15 +13,16 @@ os.environ['NUMEXPR_NUM_THREADS'] = str(threads)
 torch.set_num_threads(threads)
 
 torch.manual_seed(4396)
+torch.autograd.set_detect_anomaly(True)
 
 # parameters
 L = 12
 dim = 2
 z_imag = 1e-3
 count = 1
-num_layers = 6
+num_layers = 3
 input_size = L if dim == 1 else L * L
-hidden_size = (100,64,36,64,100)
+hidden_size = (64,36,16)
 restr = False  # False: fc, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
 diago = False  # True, False, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
 init_bound = 1  # initial bound
