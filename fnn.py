@@ -164,7 +164,7 @@ class RFNN(Abstract):
     def forward(self, h):
         self.init_tgt()
         h = h + self.tgt
-        return h if self.fixed else h + self.h_wrapper()
+        return h if self.fixed else (h + self.h_wrapper())
 
 
 

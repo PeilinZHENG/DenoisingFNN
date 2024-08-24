@@ -16,8 +16,8 @@ torch.manual_seed(4396)
 torch.autograd.set_detect_anomaly(True)
 
 # parameters
-L = 12
-dim = 2
+L = 144
+dim = 1
 z_imag = 1e-3
 count = 20
 num_layers = 3
@@ -80,7 +80,7 @@ def main():
     Ht = Ham(*Ht_para, L).to(device)   # (size, size)
     if double: Ht = Ht.type(torch.complex128)
     Gt = H2G(Ht, z)        # (count, size, size)
-    target = Ht if rev or retH else Gt
+    target = Ht if (rev or retH) else Gt
 
     for epoch in range(epochs):
         model.train()

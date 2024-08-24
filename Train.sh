@@ -1,11 +1,11 @@
 ## Parameters of GPU
-gpu=0
+gpu=1
 threads=8
 
 # Parameters of Hamiltonian
-L=10
-dim=2
-data=Chern_${L}_uniform
+L=80
+dim=1
+data=quasi_${L}_uniform
 
 # Parameters of FNN
 NetID=0+
