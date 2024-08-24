@@ -204,7 +204,10 @@ def main_worker(args):
     Ht = Ham(*Ht_para, L)
     if args.double: Ht = Ht.type(torch.complex128)
     torch.save(Ht, '{}/Ht.pt'.format(args.path))
-    target = Ht.to(args.device) if args.rev or args.retH else H2G(Ht, z).to(args.device)   # (count, size, size)
+    if args.rev or args.retH:
+        target = Ht.to(args.device)           # (size, size)
+    else:
+        target = H2G(Ht, z).to(args.device)   # (count, size, size)
 
     traindata = torch.load('datasets/{}/train/dataset.pt'.format(args.data))
     valdata = torch.load('datasets/{}/test/dataset.pt'.format(args.data))
