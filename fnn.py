@@ -71,8 +71,8 @@ class RFNN(Abstract):
             self.layers.append(GLayer(s, hs, hermi, d, r, real, drop, sigma, init_bound, double))
             s = self.layers[-1].size
 
-        self.cdtype = self.layers[0].cdtype
         if not self.fixed:
+            self.cdtype = self.layers[0].cdtype
             dtype = self.layers[0].dtype
             bound = init_bound / math.sqrt(input_size)
             if self.diago:

@@ -29,8 +29,9 @@ drop = 0
 disor = 0
 real = False
 double = True
-rev = False
-retH = True
+rev = True
+retH = False
+fixed = True
 
 opt = 'Adam'
 lr = 1e-2
@@ -55,12 +56,12 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     if count <= 1:
-        z = torch.tensor([2.], device=device) + 1j * z_imag
+        z = torch.tensor([0.], device=device) + 1j * z_imag
     else:
         z = torch.linspace(-2, 2, count, device=device) + 1j * z_imag
     if rev:
         model = RFNN(z, num_layers, input_size, hidden_size, True, diago, restr, real, init_bound, drop, disor,
-                     double, False)
+                     double, fixed)
     else:
         model = FNN(z, num_layers, input_size, hidden_size, True, diago, restr, real, init_bound, drop, disor,
                     double, retH)
@@ -83,14 +84,13 @@ def main():
     for epoch in range(epochs):
         model.train()
 
-        output = model(Gt)
-        loss = criterion(output, target)
-
         # compute gradient and do SGD step
         optimizer.zero_grad()
         if rev:
+            loss = criterion(model(Ht), target)
             loss.backward(retain_graph=True)
         else:
+            loss = criterion(model(Gt), target)
             loss.backward()
         nn.utils.clip_grad_norm_(model.parameters(), 1.)
         optimizer.step()
