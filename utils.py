@@ -106,7 +106,7 @@ class LoadData(Dataset):
     def __getitem__(self, index):
         x = self.dataload[index]  # (1, size, size)
         if not self.rev: x = (self.z - x - self.Ht).inverse()     # (count, size, size)
-        return x if self.norms is None else x, self.norms[index]
+        return x if self.norms is None else (x, self.norms[index])
 
     def __len__(self):
         return self.dataload.shape[0]
