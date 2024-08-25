@@ -2,6 +2,7 @@ import argparse
 import time
 import warnings
 
+import torch
 from torch import nn
 
 from utils import *
@@ -206,10 +207,15 @@ def main_worker(args):
     Ht = Ham(*Ht_para, L)
     if args.double: Ht = Ht.type(torch.complex128)
     torch.save(Ht, '{}/Ht.pt'.format(args.path))
-    if args.rev or args.retH:
-        target = Ht.to(args.device)           # (size, size)
+    if args.rev:
+        if args.fixed:
+            target = torch.zeros_like(Ht, device=args.device)  # (size, size)
+        else:
+            target = Ht.to(args.device)                        # (size, size)
+    elif args.retH:
+        target = Ht.to(args.device)                            # (size, size)
     else:
-        target = H2G(Ht, z).to(args.device)   # (count, size, size)
+        target = H2G(Ht, z).to(args.device)                    # (count, size, size)
 
     traindata = torch.load('datasets/{}/train/dataset.pt'.format(args.data))
     valdata = torch.load('datasets/{}/test/dataset.pt'.format(args.data))
