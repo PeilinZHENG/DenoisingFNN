@@ -362,7 +362,7 @@ if __name__ == '__main__':
     else:
         args.restr = tuple(args.restr)
 
-    path = 'models/{}'.format(args.data)
+    path = 'models{}/{}'.format('R' if args.rev else '', args.data)
     mymkdir(path)
     path = '{}/{}-layer'.format(path, args.num_layers)
     mymkdir(path)
