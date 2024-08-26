@@ -120,8 +120,8 @@ def main(args):
     args.f = open('{}/info.txt'.format(args.path), 'w')
     args.f.write('z_imag={}\tcount={}\tnum_layers={}\tinput_size={}\thidden_size={}\trev={}\tretH={}\n'.format(
         args.z_imag, args.count, args.num_layers, args.input_size, args.hidden_size, args.rev, args.retH))
-    args.f.write('diago={}\trestr={}\treal={}\tinit_bound={}\tdrop={}\tdisor={}\tdouble={}\n'.format(
-        args.diago, args.restr, args.real, args.init_bound, args.drop, args.disor, args.double))
+    args.f.write('diago={}\trestr={}\treal={}\tinit_bound={}\tdrop={}\tdisor={}\tdouble={}\tfixed={}\n'.format(
+        args.diago, args.restr, args.real, args.init_bound, args.drop, args.disor, args.double, args.fixed))
     args.f.write('norm={}\topt={}\tlr={}\tbetas={}\twd={}\tsch={}\tgamma={}\tstep_size={}\tseed={}\n'.format(
         args.norm, args.opt, args.lr, args.betas, args.wd, args.sch, args.gamma, args.ss, args.seed))
     args.f.write('dim={}\tdataset={}\tdevice={}\tworkers={}\tepochs={}\tstart_epoch={}\tbatch_size={}\n'.format(

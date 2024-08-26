@@ -1,7 +1,7 @@
 import torch, math
 from torch import nn
 import torch.nn.functional as F
-from typing import Union
+from typing import Union, Optional
 
 
 class Abstract(nn.Module):
@@ -30,7 +30,7 @@ class Abstract(nn.Module):
 class FNN(Abstract):
     def __init__(self, z: torch.Tensor, num_layers: int, input_size: int, hidden_size: Union[int, tuple, None] = None,
                  hermi: bool = True, diago: Union[bool, int, tuple] = False, restr: Union[bool, int, tuple] = False,
-                 real: bool = False, init_bound: float = 1., drop: float = 0., sigma: float = 0., double: bool = False,
+                 real: bool = False, init_bound: float = 0.1, drop: float = 0., sigma: float = 0., double: bool = False,
                  retH: bool = True):
         super(FNN, self).__init__(z)
         self.retH = retH
@@ -51,7 +51,7 @@ class FNN(Abstract):
 class RFNN(Abstract):
     def __init__(self, z: torch.Tensor, num_layers: int, input_size: int, hidden_size: Union[int, tuple, None] = None,
                  hermi: bool = True, diago: Union[bool, int, tuple] = False, restr: Union[bool, int, tuple] = False,
-                 real: bool = False, init_bound: float = 1., drop: float = 0., sigma: float = 0., double: bool = False,
+                 real: bool = False, init_bound: float = 0.1, drop: float = 0., sigma: float = 0., double: bool = False,
                  fixed: bool = False):
         super(RFNN, self).__init__(z)
         self.fixed = fixed
@@ -178,7 +178,7 @@ class RFNN(Abstract):
 class GLayer(nn.Module):
     def __init__(self, input_size, output_size: Union[int, None] = None, hermi: bool = True,
                  diago: Union[bool, int] = False, restr: Union[bool, int, tuple] = False, real: bool = False,
-                 drop: float = 0., sigma: float = 0., init_bound: float = 1., double: bool = False):
+                 drop: float = 0., sigma: float = 0., init_bound: float = 0.1, double: bool = False):
         '''
         :param hermi: True: hermitian Hamiltonian, False
         :param diago: True: diagonal intralayer, False: fc, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
