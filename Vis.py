@@ -2,11 +2,11 @@ import os, re
 import numpy as np
 import matplotlib.pyplot as plt
 
-L = 10
-data = f'Chern_{L}_normal'
+L = 80
+data = f'quasi_{L}_normal'
 num_layers = 6
 NetID = '0+'
-rev = True
+rev = False
 save, show = False, True
 
 
