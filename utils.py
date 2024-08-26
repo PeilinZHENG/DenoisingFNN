@@ -208,15 +208,15 @@ def int_or_bool(value):
 def readinfo(filename, anotherfile=None):
     with open(filename, "r") as f:
         cont = f.readlines()
-    matchObj = re.match(r'.*input_size=(.*)\thidden_size=(.*)\trev.*retH=(.*)\n', cont[0])
-    input_size, hidden_size, retH = int(matchObj.group(1)), matchObj.group(2), str_bool(matchObj.group(3))
+    matchObj = re.match(r'.*count=(.*?)\t.*input_size=(.*?)\thidden_size=(.*?)\t.*\n', cont[0])
+    count, input_size, hidden_size = int(matchObj.group(1)), int(matchObj.group(2)), matchObj.group(3)
     if hidden_size[0] != '(':
         hidden_size = None_or_int(hidden_size)
     else:
         hidden_size = tuple(map(None_or_int, hidden_size[1:-1].split(',')))
     if len(hidden_size) == 1:
         hidden_size = hidden_size[0]
-    matchObj = re.match(r'diago=(.*)\trestr=(.*)\treal=(.*)\tinit.*double=(.*)\tfixed=(.*)\n', cont[1])
+    matchObj = re.match(r'diago=(.*?)\trestr=(.*?)\treal=(.*?)\t.*double=(.*?)\tfixed=(.*?)\n', cont[1])
     diago, restr, real = matchObj.group(1), matchObj.group(2), str_bool(matchObj.group(3))
     double, fixed = str_bool(matchObj.group(4)), str_bool(matchObj.group(5))
     if diago[0] != '(':
@@ -248,7 +248,7 @@ def readinfo(filename, anotherfile=None):
             restr = tuple(map(int_or_bool, restr.split(',')))
     if anotherfile is not None:
         shutil.copyfile(filename, anotherfile)
-    return input_size, hidden_size, diago, restr, real, double, retH, fixed
+    return count, input_size, hidden_size, diago, restr, real, double, fixed
 
 
 def save_checkpoint(state, is_best, filename, args):

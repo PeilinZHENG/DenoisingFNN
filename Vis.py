@@ -1,15 +1,20 @@
-import os, re
+import os, re, math
 import numpy as np
 import torch
 import matplotlib.pyplot as plt
-from fnn import FNN, RFNN
-from utils import readinfo
+from fnn import FNN, RFNN, ComplexMSELoss
+from utils import readinfo, H2G
 
-L = 80
-data = f'quasi_{L}_normal'
+os.environ['CUDA_VISIBLE_DEVICES'] = '0'
+os.environ['CUDA_LAUNCH_BLOCKING'] = '1'
+
+L = 10
+dim = 2
+data = f'Chern_{L}_normal'
 num_layers = 6
 NetID = '0+'
-rev = True
+rev = False
+amount = 1
 save, show = False, True
 
 
@@ -26,17 +31,47 @@ def readdata(filename):
 
 
 def recover(path):
-    if rev:
-        model = RFNN(torch.tensor([]), num_layers, input_size, hidden_size, True, diago, restr, real,
-                     double=double, fixed=fixed)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if dim == 1:
+        from datagen1D import Ham, Noise
+        Ht_para = (2, (math.sqrt(5) - 1) / 2)
+        noise = Noise(L, amount, data[data.index('_', -8) + 1:], (.05, .05, 0.))[0].to(device)
     else:
-        model = FNN(torch.tensor([]), num_layers, input_size, hidden_size, True, diago, restr, real,
-                    double=double, retH=retH)
+        from datagen2D import Ham, Noise
+        Ht_para = (0.75,)
+        noise = Noise(L, amount, data[data.index('_', -8) + 1:], (.05, .05, .01))[0].to(device)
+    print(noise.norm(), noise.flatten().norm())
+    if rev:
+        model = RFNN(torch.zeros(count, dtype=torch.complex128 if double else torch.complex64), num_layers, input_size,
+                     hidden_size, True, diago, restr, real, double=double, fixed=fixed)
+    else:
+        model = FNN(torch.zeros(count, dtype=torch.complex128 if double else torch.complex64), num_layers, input_size,
+                    hidden_size, True, diago, restr, real, double=double, retH=True)
 
     checkpoint = torch.load(f'{path}/model_best.pth.tar', map_location="cpu")
     model.load_state_dict(checkpoint['state_dict'], strict=True)
-    print(model)
-    print(model.z)
+    model = model.to(device)
+    criterion = ComplexMSELoss(reduction='sum').to(device)
+    criterionR = torch.nn.MSELoss(reduction='sum').to(device)
+
+    # data and target
+    Ht = Ham(*Ht_para, L).to(device)  # (size, size)
+    if double: Ht = Ht.type(torch.complex128)
+    Gt = H2G(Ht, model.z)  # (count, size, size)
+    with torch.no_grad():
+        if rev:
+            if fixed:
+                Gr = H2G(model(Ht + noise), model.z)
+            else:
+                Gr = H2G(model(noise), model.z)
+        else:
+            Hr = model(H2G(Ht + noise, model.z))
+        loss = criterion(Hr, Ht)
+        print(loss, (Hr - Ht).flatten().norm(2))
+        print((Hr[0, 0] - Ht).flatten().norm())
+    # error = (Gr - Gt).norm(dim=(2,3))
+    # print(error)
+
 
 
 def plotfig(x, label, title, path):
@@ -74,8 +109,11 @@ if __name__ == '__main__':
     if save and not os.path.exists(fig_path):
         os.mkdir(fig_path)
 
-    input_size, hidden_size, diago, restr, real, double, retH, fixed = readinfo(info_path, f'{fig_path}/info.txt')
-    print(input_size, hidden_size, diago, restr, real, double, retH, fixed)
+    count, input_size, hidden_size, diago, restr, real, double, fixed = readinfo(info_path)
+    # print(count, input_size, hidden_size, diago, restr, real, double, fixed)
+
+    recover(path)
+
     # loss, test_loss = readdata(info_path)
     # print('best:\tloss={}\ttest_loss={}'.format(min(loss), min(test_loss)))
     # plot2fig(loss, 'loss', test_loss, 'test_loss', f'{data}-{num_layers}-{NetID}', fig_path)

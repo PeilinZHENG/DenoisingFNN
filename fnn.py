@@ -31,7 +31,7 @@ class FNN(Abstract):
     def __init__(self, z: torch.Tensor, num_layers: int, input_size: int, hidden_size: Union[int, tuple, None] = None,
                  hermi: bool = True, diago: Union[bool, int, tuple] = False, restr: Union[bool, int, tuple] = False,
                  real: bool = False, init_bound: float = 0.1, drop: float = 0., sigma: float = 0., double: bool = False,
-                 retH: bool = True):
+                 retH: bool = False):
         super(FNN, self).__init__(z)
         self.retH = retH
         hidden_size, diago, restr = self.parameters_wrapper(hidden_size, input_size, diago, restr, num_layers)
