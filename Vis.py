@@ -9,15 +9,15 @@ from utils import readinfo, H2G
 warnings.filterwarnings('ignore')
 os.environ['CUDA_VISIBLE_DEVICES'] = '0'
 os.environ['CUDA_LAUNCH_BLOCKING'] = '1'
-torch.manual_seed(4396)
+torch.manual_seed(3407)
 
 L = 80
-data = f'quasi_{L}_uniform'
+data = f'quasi_{L}_normal'
 num_layers = 6
 NetID = '1+'
 rev = False
 amount = 5
-save, show = True, True
+save, show = False, True
 
 dim = 2 if data.startswith('Chern') else 1
 
