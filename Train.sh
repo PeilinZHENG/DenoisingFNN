@@ -1,11 +1,11 @@
 ## Parameters of GPU
-gpu=4
+gpu=3
 threads=8
 
 # Parameters of Hamiltonian
 L=80
 dim=1
-data=quasi_${L}_normal
+data=quasi_${L}_uniform
 
 # Parameters of FNN
 NetID=1+
