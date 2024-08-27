@@ -177,7 +177,7 @@ def main_worker(args):
     init_lr = args.lr * args.batch_size / 256
 
     # define loss function (criterion) and optimizer
-    criterion = ComplexMSELoss().to(args.device)
+    criterion = ComplexMSELoss(reduction='sum').to(args.device)
 
     model = model.to(args.device)
     optimizer = Optimizer(args.opt, model.parameters(), lr=init_lr, weight_decay=args.wd, betas=args.betas)
@@ -285,6 +285,7 @@ def train(tra_ldr, target, net, criterion, optimizer, epoch, args):
             loss = criterion(output / norm, target / norm)
         else:
             loss = criterion(output, target)
+        loss = loss / len(data) / args.count
 
         # measure accuracy and record loss
         losses.update(loss.item(), data.shape[0])
@@ -331,6 +332,7 @@ def validate(val_ldr, target, net, criterion, args):
                 loss = criterion(output / norm, target / norm)
             else:
                 loss = criterion(output, target)
+            loss = loss / len(data) / args.count
 
             # measure accuracy and record loss
             losses.update(loss.item(), data.shape[0])
