@@ -14,10 +14,10 @@ torch.manual_seed(4396)
 L = 80
 data = f'quasi_{L}_uniform'
 num_layers = 6
-NetID = '0'
-rev = True
+NetID = '1+'
+rev = False
 amount = 5
-save, show = False, True
+save, show = True, True
 
 dim = 2 if data.startswith('Chern') else 1
 
@@ -125,7 +125,7 @@ if __name__ == '__main__':
 
     loss, test_loss = readdata(info_path)
     print('Best:\tloss={}\ttest_loss={}'.format(min(loss), min(test_loss)))
-    # plot2fig(loss, 'loss', test_loss, 'test_loss', f'{data}-{num_layers}-{NetID}', fig_path)
+    plot2fig(loss, 'loss', test_loss, 'test_loss', f'{data}-{num_layers}-{NetID}', fig_path)
 
 
 
