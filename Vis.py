@@ -12,12 +12,12 @@ os.environ['CUDA_LAUNCH_BLOCKING'] = '1'
 torch.manual_seed(3407)
 
 L = 80
-data = f'quasi_{L}_normal'
-num_layers = 6
-NetID = '1+'
+data = f'quasi_{L}_uniform'
+num_layers = 2
+NetID = '0+'
 rev = False
 amount = 5
-save, show = False, True
+save, show = True, True
 
 dim = 2 if data.startswith('Chern') else 1
 
