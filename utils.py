@@ -214,8 +214,8 @@ def readinfo(filename, anotherfile=None):
         hidden_size = None_or_int(hidden_size)
     else:
         hidden_size = tuple(map(None_or_int, hidden_size[1:-1].split(',')))
-    if len(hidden_size) == 1:
-        hidden_size = hidden_size[0]
+        if len(hidden_size) == 1:
+            hidden_size = hidden_size[0]
     matchObj = re.match(r'diago=(.*?)\trestr=(.*?)\treal=(.*?)\t.*double=(.*?)\tfixed=(.*?)\n', cont[1])
     diago, restr, real = matchObj.group(1), matchObj.group(2), str_bool(matchObj.group(3))
     double, fixed = str_bool(matchObj.group(4)), str_bool(matchObj.group(5))
