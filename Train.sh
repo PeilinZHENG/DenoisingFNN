@@ -1,18 +1,18 @@
 ## Parameters of GPU
-gpu=1
+gpu=3
 threads=8
 
 # Parameters of Hamiltonian
 L=80
 dim=1
-data=quasi_${L}_normal
+data=quasi_${L}_uniform
 
 # Parameters of FNN
-NetID=1
+NetID=0+
 z_imag=1e-3
 count=51
-num_layers=6
-hidden_size=64,36,16,36,64
+num_layers=2
+hidden_size=64
 if [ $dim == 1 ]
 then
   input_size=$L
@@ -56,7 +56,7 @@ python train.py \
   --z_imag $z_imag --count $count --num_layers $num_layers --input_size $input_size --hidden_size $hidden_size \
   --NetID $NetID --restr $restr --diago $diago --init_bound $bound --drop $drop --disor $disor \
   --dim $dim --data $data --opt $opt --lr $lr --wd $wd --betas $betas --sch $sch --gamma $gamma --ss $ss \
-  --fixed
+  --retH --fixed
 
 
 
