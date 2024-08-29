@@ -16,23 +16,24 @@ torch.manual_seed(4396)
 torch.autograd.set_detect_anomaly(True)
 
 # parameters
-L = 144
+L = 80
 dim = 1
 z_imag = 1e-3
 count = 20
-num_layers = 3
+num_layers = 6
 input_size = L if dim == 1 else L * L
-hidden_size = (64,36,16)
+hidden_size = (64, 36, 16, 36, 64)
 restr = False  # False: fc, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
 diago = False  # True, False, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
+noise = (True, True, 0.05)
 init_bound = 1  # initial bound
 drop = 0
 disor = 0
 real = False
 double = True
-rev = True
-retH = False
-fixed = False
+rev = False
+retH = True
+fixed = True
 
 opt = 'Adam'
 lr = 1e-2
@@ -61,16 +62,16 @@ def main():
     else:
         z = torch.linspace(-2, 2, count, device=device) + 1j * z_imag
     if rev:
-        model = RFNN(z, num_layers, input_size, hidden_size, True, diago, restr, real, init_bound, drop, disor,
-                     double, fixed)
+        model = RFNN(z, num_layers, input_size, hidden_size, True, diago, restr, real, noise, drop, disor,
+                     init_bound, double, fixed)
     else:
-        model = FNN(z, num_layers, input_size, hidden_size, True, diago, restr, real, init_bound, drop, disor,
-                    double, retH)
+        model = FNN(z, num_layers, input_size, hidden_size, True, diago, restr, real, noise, drop, disor,
+                    init_bound, double, retH)
     print(z.cpu().numpy())
     print(model)
 
     # define loss function (criterion) and optimizer
-    criterion = ComplexMSELoss().to(device)
+    criterion = ComplexMSELoss(reduction='sum').to(device)
 
     model = model.to(device)
     optimizer = Optimizer(opt, model.parameters(), lr=lr, weight_decay=wd, betas=betas)
@@ -92,6 +93,7 @@ def main():
             # loss.backward()
         else:
             loss = criterion(model(Gt), target)
+        loss = loss / count
         loss.backward()
         nn.utils.clip_grad_norm_(model.parameters(), 1.)
         optimizer.step()
