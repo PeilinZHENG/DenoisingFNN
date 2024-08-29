@@ -1,18 +1,18 @@
 ## Parameters of GPU
-gpu=4
+gpu=1
 threads=8
 
 # Parameters of Hamiltonian
-L=10
-dim=2
-data=Chern_${L}_normal
+L=80
+dim=1
+data=quasi_${L}_normal
 
 # Parameters of FNN
-NetID=0+
-z_imag=1e-3
+NetID=00+
+z_imag=1e-4
 count=51
-num_layers=2
-hidden_size=64
+num_layers=6
+hidden_size=64,36,16,36,64
 if [ $dim == 1 ]
 then
   input_size=$L
@@ -32,10 +32,10 @@ wd=0
 betas=0.9,0.999
 sch=StepLR
 gamma=0.5
-ss=20
+ss=50
 seed=0
 
-epochs=101
+epochs=501
 workers=8
 batchsize=256
 print_freq=10
