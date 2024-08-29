@@ -1,6 +1,7 @@
 import torch, math
 from torch import nn
 import torch.nn.functional as F
+from torch.distributions import Normal, Uniform
 from typing import Union, Optional
 
 
@@ -30,8 +31,8 @@ class Abstract(nn.Module):
 class FNN(Abstract):
     def __init__(self, z: torch.Tensor, num_layers: int, input_size: int, hidden_size: Union[int, tuple, None] = None,
                  hermi: bool = True, diago: Union[bool, int, tuple] = False, restr: Union[bool, int, tuple] = False,
-                 real: bool = False, init_bound: float = 0.1, drop: float = 0., sigma: float = 0., double: bool = False,
-                 retH: bool = False):
+                 real: bool = False, noise: Optional[tuple] = None, drop: float = 0., sigma: float = 0.,
+                 init_bound: float = 0.1, double: bool = False, retH: bool = False):
         super(FNN, self).__init__(z)
         self.retH = retH
         hidden_size, diago, restr = self.parameters_wrapper(hidden_size, input_size, diago, restr, num_layers)
@@ -39,7 +40,7 @@ class FNN(Abstract):
         self.layers = nn.ModuleList()
         s = input_size
         for hs, d, r in zip(hidden_size, diago, restr):
-            self.layers.append(GLayer(s, hs, hermi, d, r, real, drop, sigma, init_bound, double))
+            self.layers.append(GLayer(s, hs, hermi, d, r, real, noise, drop, sigma, init_bound, double))
             s = self.layers[-1].size
 
     def forward(self, g):
@@ -51,8 +52,8 @@ class FNN(Abstract):
 class RFNN(Abstract):
     def __init__(self, z: torch.Tensor, num_layers: int, input_size: int, hidden_size: Union[int, tuple, None] = None,
                  hermi: bool = True, diago: Union[bool, int, tuple] = False, restr: Union[bool, int, tuple] = False,
-                 real: bool = False, init_bound: float = 0.1, drop: float = 0., sigma: float = 0., double: bool = False,
-                 fixed: bool = False):
+                 real: bool = False, noise: Optional[tuple] = None, drop: float = 0., sigma: float = 0.,
+                 init_bound: float = 0.1, double: bool = False, fixed: bool = False):
         super(RFNN, self).__init__(z)
         self.fixed = fixed
         self.hermi = hermi
@@ -68,7 +69,7 @@ class RFNN(Abstract):
         self.layers = nn.ModuleList()
         s = input_size
         for hs, d, r in zip(hidden_size, diago, restr):
-            self.layers.append(GLayer(s, hs, hermi, d, r, real, drop, sigma, init_bound, double))
+            self.layers.append(GLayer(s, hs, hermi, d, r, real, noise, drop, sigma, init_bound, double))
             s = self.layers[-1].size
 
         if not self.fixed:
@@ -178,7 +179,8 @@ class RFNN(Abstract):
 class GLayer(nn.Module):
     def __init__(self, input_size, output_size: Union[int, None] = None, hermi: bool = True,
                  diago: Union[bool, int] = False, restr: Union[bool, int, tuple] = False, real: bool = False,
-                 drop: float = 0., sigma: float = 0., init_bound: float = 0.1, double: bool = False):
+                 noise :Optional[tuple] = None, drop: float = 0., sigma: float = 0., init_bound: float = 0.1,
+                 double: bool = False):
         '''
         :param hermi: True: hermitian Hamiltonian, False
         :param diago: True: diagonal intralayer, False: fc, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
@@ -192,6 +194,7 @@ class GLayer(nn.Module):
         super(GLayer, self).__init__()
         self.register_buffer('probs', torch.clamp(torch.tensor(1 - drop, dtype=torch.float32), min=0, max=1))
         self.sigma = abs(sigma)
+        self.noise = noise
         if output_size is None:
             assert type(restr) is tuple
             self.restr = restr[0]
@@ -421,26 +424,40 @@ class GLayer(nn.Module):
     def t_weight(self):
         if self.restr:
             return torch.zeros((self.fan_in, self.size), dtype=self.cdtype, device=self.t.device).index_put(
-                self.t_index, self.t.type(self.cdtype))
+                self.t_index, self.noise_wrap(self.t).type(self.cdtype))
         else:
-            return self.t.type(self.cdtype)
+            return self.noise_wrap(self.t).type(self.cdtype)
 
     def z_bias(self, z):
         return torch.diag_embed(z[:, None].tile(1, self.size))   # (count, size, size)
 
     def h_bias(self):
         if self.diago:
-            b = torch.diag_embed(self.h.type(self.cdtype))
+            b = torch.diag_embed(self.noise_wrap(self.h).type(self.cdtype))
             if type(self.diago) is int:
-                b = b.index_put(self.h_idx, self.hod.type(self.cdtype))
+                b = b.index_put(self.h_idx, self.noise_wrap(self.hod).type(self.cdtype))
                 if self.hermi:
                     b = b + b.mH
         elif self.hermi:
-            b = torch.diag_embed(self.h.type(self.cdtype)).index_put(self.h_idx, self.hod.type(self.cdtype))
+            b = torch.diag_embed(self.noise_wrap(self.h).type(self.cdtype)).index_put(self.h_idx, self.noise_wrap(self.hod).type(self.cdtype))
             b = b + b.mH
         else:
-            b = self.h.type(self.cdtype)
+            b = self.noise_wrap(self.h).type(self.cdtype)
         return b
+
+    def noise_wrap(self, x):  # self.noise = (True/False: prod/add, True/False: normal/uniform, strength)
+        if self.noise is None:
+            return x
+        elif self.noise[0]:
+            if self.noise[1]:
+                return x + x * torch.normal(mean=0., std=self.noise[2], size=x.shape, device=x.device)
+            else:
+                return x + x * (2 * torch.rand(x.shape, device=x.device) - 1) * self.noise[2]
+        elif self.noise[1]:
+            return x + torch.normal(mean=0., std=self.noise[2], size=x.shape, device=x.device, dtype=x.dtype)
+        else:
+            c = 1 if x.dtype in (torch.float32, torch.float64) else 1 + 1j
+            return x + (2 * torch.rand_like(x) - c) * self.noise[2]
 
     def train_wrap(self, tw, hb):
         if self.training:

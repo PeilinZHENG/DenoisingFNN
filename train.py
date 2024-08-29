@@ -14,7 +14,7 @@ warnings.filterwarnings('ignore')
 parser = argparse.ArgumentParser(description="FNN")
 parser.add_argument('-t', '--threads', default=8, type=int, metavar='N',
                     help='number of threads (default: 8)')
-parser.add_argument('--data', metavar='DIR',
+parser.add_argument('--data', type=str, metavar='DIR',
                     help='dataset name')
 parser.add_argument('--dim', type=int, metavar='N',
                     help='Hamiltonian dimension ')
@@ -76,6 +76,10 @@ parser.add_argument('--restr', default=False,
                     help='Restricted t (0: False, 1: 1D, 2: 2D')
 parser.add_argument('--real', action='store_true',
                     help='All parameters are real')
+parser.add_argument('--noise_t', action='store_true',
+                    help='noise type, True: prod, False: add')
+parser.add_argument('--noise_s', default=0., type=float,
+                    help='noise strength')
 parser.add_argument('--init_bound', default=1., type=float,
                     help='Initial bound')
 parser.add_argument('--double', action='store_true',
@@ -120,10 +124,10 @@ def main(args):
     args.f = open('{}/info.txt'.format(args.path), 'w')
     args.f.write('z_imag={}\tcount={}\tnum_layers={}\tinput_size={}\thidden_size={}\trev={}\tretH={}\n'.format(
         args.z_imag, args.count, args.num_layers, args.input_size, args.hidden_size, args.rev, args.retH))
-    args.f.write('diago={}\trestr={}\treal={}\tinit_bound={}\tdrop={}\tdisor={}\tdouble={}\tfixed={}\n'.format(
-        args.diago, args.restr, args.real, args.init_bound, args.drop, args.disor, args.double, args.fixed))
-    args.f.write('norm={}\topt={}\tlr={}\tbetas={}\twd={}\tsch={}\tgamma={}\tstep_size={}\tseed={}\n'.format(
-        args.norm, args.opt, args.lr, args.betas, args.wd, args.sch, args.gamma, args.ss, args.seed))
+    args.f.write('diago={}\trestr={}\treal={}\tnoise={}\tinit_bound={}\tdisor={}\tdouble={}\tfixed={}\n'.format(
+        args.diago, args.restr, args.real, args.noise, args.init_bound, args.disor, args.double, args.fixed))
+    args.f.write('norm={}\topt={}\tlr={}\tbetas={}\twd={}\tsch={}\tgamma={}\tstep_size={}\tdrop={}\tseed={}\n'.format(
+        args.norm, args.opt, args.lr, args.betas, args.wd, args.sch, args.gamma, args.ss, args.drop, args.seed))
     args.f.write('dim={}\tdataset={}\tdevice={}\tworkers={}\tepochs={}\tstart_epoch={}\tbatch_size={}\n'.format(
         args.dim, args.data, args.device, args.workers, args.epochs, args.start_epoch, args.batch_size))
     args.f.write('pretrained={}\n'.format(args.pretrained))
@@ -153,10 +157,10 @@ def main_worker(args):
     torch.save(z, '{}/z.pt'.format(args.path))
     if args.rev:
         model = RFNN(z, args.num_layers, args.input_size, args.hidden_size, True, args.diago, args.restr,
-                     args.real, args.init_bound, args.drop, args.disor, args.double, args.fixed)
+                     args.real, args.noise, args.drop, args.disor, args.init_bound, args.double, args.fixed)
     else:
         model = FNN(z, args.num_layers, args.input_size, args.hidden_size, True, args.diago, args.restr,
-                    args.real, args.init_bound, args.drop, args.disor, args.double, args.retH)
+                    args.real, args.noise, args.drop, args.disor, args.init_bound, args.double, args.retH)
     print(model)
     args.f.write('{}\n\n'.format(model))
     args.f.flush()
@@ -369,6 +373,11 @@ if __name__ == '__main__':
         args.restr = args.restr[0]
     else:
         args.restr = tuple(args.restr)
+
+    if args.noise_s < 1e-8:
+        args.noise = None
+    else:
+        args.noise = (args.data.endswith('normal'), args.noise_t, args.noise_s)
 
     path = 'models{}/{}'.format('R' if args.rev else '', args.data)
     mymkdir(path)
