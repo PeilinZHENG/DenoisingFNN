@@ -211,7 +211,7 @@ def main_worker(args):
     Ht = Ham(*Ht_para, L)
     if args.double: Ht = Ht.type(torch.complex128)
     torch.save(Ht, '{}/Ht.pt'.format(args.path))
-    if args.rev:
+    if args.rev:   # debug
         if args.fixed:
             target = torch.zeros_like(Ht, device=args.device)  # (size, size)
         else:

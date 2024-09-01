@@ -62,12 +62,12 @@ if __name__ == '__main__':
     os.environ['NUMEXPR_NUM_THREADS'] = '1'
     torch.set_num_threads(1)
 
-    L = 80
+    L = 100
 
-    TYPE = 'train'
-    amount = 20000
+    TYPE = 'test'
+    amount = 2000
     strength = (.01, .01, 0.)
-    noise_dist = 'uniform'
+    noise_dist = 'normal'
     noise_type = 'x'
 
     # torch.manual_seed(0)

@@ -334,7 +334,7 @@ def H2G(H, z):
 
 def sample(size: tuple, ntype: str, ndist: str, strength: Union[float, torch.Tensor], dtype=torch.float32, device='cpu'):
     if ntype == 'x':
-        if ndist == 'normal':
+        if ndist == 'normal': # debug
             return torch.normal(mean=0., std=strength, size=size, device=device) + 1
         else:
             return (2 * torch.rand(size, device=device) - 1) * strength + 1
