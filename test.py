@@ -13,7 +13,7 @@ torch.manual_seed(1)
 L = 80
 data = f'quasi_{L}_normal'
 num_layers = 2
-NetID = '0+'
+NetID = '00+'
 rev = False
 amount = 5
 p = 5
@@ -27,21 +27,21 @@ def main():
     if dim == 1:
         from datagen1D import Ham, Noise
         Ht_para = (2, (math.sqrt(5) - 1) / 2)
-        noise, norm = Noise(L, amount, data[data.index('_', -8) + 1:], (.05, .05, 0.))
+        noises, norm = Noise(L, amount, data[data.index('_', -8) + 1:], (.05, .05, 0.))
     else:
         from datagen2D import Ham, Noise
         Ht_para = (0.75,)
-        noise, norm = Noise(L, amount, data[data.index('_', -8) + 1:], (.05, .05, .01))
-    noise = noise.to(device)          # (amount, 1, size, size)
+        noises, norm = Noise(L, amount, data[data.index('_', -8) + 1:], (.05, .05, .01))
+    noises = noises.to(device)          # (amount, 1, size, size)
     print('NoiseH:', norm.cpu().numpy() * L ** dim)
-    # print(noise.flatten(start_dim=2).norm(dim=2).mean(dim=1).cpu().numpy())
+    # print(noises.flatten(start_dim=2).norm(dim=2).mean(dim=1).cpu().numpy())
 
     if rev:
         model = RFNN(torch.zeros(count, dtype=torch.complex128 if double else torch.complex64), num_layers, input_size,
-                     hidden_size, True, diago, restr, real, double=double, fixed=fixed)
+                     hidden_size, True, diago, restr, real, noise, double=double, fixed=fixed)
     else:
         model = FNN(torch.zeros(count, dtype=torch.complex128 if double else torch.complex64), num_layers, input_size,
-                    hidden_size, True, diago, restr, real, double=double, retH=True)
+                    hidden_size, True, diago, restr, real, noise, double=double, retH=True)
 
     checkpoint = torch.load(f'{path}/checkpoint_0050.pth.tar', map_location="cpu")
     model.load_state_dict(checkpoint['state_dict'], strict=True)
@@ -51,7 +51,7 @@ def main():
     Ht = Ham(*Ht_para, L).to(device)  # (size, size)
     if double: Ht = Ht.type(torch.complex128)
     Gt = H2G(Ht, model.z)             # (count, size, size)
-    Hr = Ht + noise                   # (amount, 1, size, size)
+    Hr = Ht + noises                   # (amount, 1, size, size)
     Gr = H2G(Hr, model.z)             # (amount, count, size, size)
     print('NoiseG:', (Gr - Gt).flatten(start_dim=2).norm(dim=2).mean(dim=1).cpu().numpy())
     with torch.no_grad():
@@ -74,8 +74,8 @@ if __name__ == '__main__':
     if save and not os.path.exists(fig_path):
         os.mkdir(fig_path)
 
-    count, input_size, hidden_size, diago, restr, real, double, fixed = readinfo(info_path)
-    # print(count, input_size, hidden_size, diago, restr, real, double, fixed)
+    count, input_size, hidden_size, diago, restr, real, double, fixed, noise = readinfo(info_path)
+    # print(count, input_size, hidden_size, diago, restr, real, double, fixed, noise)
 
     main()
 

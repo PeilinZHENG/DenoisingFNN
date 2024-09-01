@@ -205,6 +205,13 @@ def int_or_bool(value):
         return str_bool(value)
 
 
+def float_or_bool(value):
+    try:
+        return float(value)
+    except:
+        return str_bool(value)
+
+
 def readinfo(filename, anotherfile=None):
     with open(filename, "r") as f:
         cont = f.readlines()
@@ -246,9 +253,15 @@ def readinfo(filename, anotherfile=None):
             restr = tuple(temp)
         else:
             restr = tuple(map(int_or_bool, restr.split(',')))
+    matchObj = re.match(r'noise=(.*?)\t.*\n', cont[2])
+    noise = None
+    if matchObj is not None:
+        data = matchObj.group(1)
+        if data[0] == '(':
+            noise = tuple(map(float_or_bool, data[1:-1].split(',')))
     if anotherfile is not None:
         shutil.copyfile(filename, anotherfile)
-    return count, input_size, hidden_size, diago, restr, real, double, fixed
+    return count, input_size, hidden_size, diago, restr, real, double, fixed, noise
 
 
 def save_checkpoint(state, is_best, filename, args):

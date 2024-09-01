@@ -124,12 +124,12 @@ def main(args):
     args.f = open('{}/info.txt'.format(args.path), 'w')
     args.f.write('z_imag={}\tcount={}\tnum_layers={}\tinput_size={}\thidden_size={}\trev={}\tretH={}\n'.format(
         args.z_imag, args.count, args.num_layers, args.input_size, args.hidden_size, args.rev, args.retH))
-    args.f.write('diago={}\trestr={}\treal={}\tnoise={}\tinit_bound={}\tdisor={}\tdouble={}\tfixed={}\n'.format(
-        args.diago, args.restr, args.real, args.noise, args.init_bound, args.disor, args.double, args.fixed))
-    args.f.write('norm={}\topt={}\tlr={}\tbetas={}\twd={}\tsch={}\tgamma={}\tstep_size={}\tdrop={}\tseed={}\n'.format(
-        args.norm, args.opt, args.lr, args.betas, args.wd, args.sch, args.gamma, args.ss, args.drop, args.seed))
-    args.f.write('dim={}\tdataset={}\tdevice={}\tworkers={}\tepochs={}\tstart_epoch={}\tbatch_size={}\n'.format(
-        args.dim, args.data, args.device, args.workers, args.epochs, args.start_epoch, args.batch_size))
+    args.f.write('diago={}\trestr={}\treal={}\tinit_bound={}\tdrop={}\tdisor={}\tdouble={}\tfixed={}\n'.format(
+        args.diago, args.restr, args.real, args.init_bound, args.drop, args.disor, args.double, args.fixed))
+    args.f.write('noise={}\tnorm={}\topt={}\tlr={}\tbetas={}\twd={}\tsch={}\tgamma={}\tstep_size={}\t\n'.format(
+        args.noise, args.norm, args.opt, args.lr, args.betas, args.wd, args.sch, args.gamma, args.ss))
+    args.f.write('seed={}\tdim={}\tdataset={}\tdevice={}\tworkers={}\tepochs={}\tstart_epoch={}\tbatch_size={}\n'.format(
+        args.seed, args.dim, args.data, args.device, args.workers, args.epochs, args.start_epoch, args.batch_size))
     args.f.write('pretrained={}\n'.format(args.pretrained))
     args.f.write('resume={}\n\n'.format(args.resume))
     args.f.flush()
