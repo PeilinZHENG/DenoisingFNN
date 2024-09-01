@@ -1,18 +1,18 @@
 ## Parameters of GPU
-gpu=1
+gpu=3
 threads=8
 
 # Parameters of Hamiltonian
-L=80
-dim=1
-data=quasi_${L}_normal
+L=10
+dim=2
+data=Chern_${L}_normal
 
 # Parameters of FNN
 NetID=00+
 z_imag=1e-4
 count=51
-num_layers=6
-hidden_size=64,36,16,36,64
+num_layers=2
+hidden_size=64
 if [ $dim == 1 ]
 then
   input_size=$L
@@ -39,7 +39,7 @@ epochs=501
 workers=8
 batchsize=256
 print_freq=10
-save_freq=10
+save_freq=50
 
 
 ## paths

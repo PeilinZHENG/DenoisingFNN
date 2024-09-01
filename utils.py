@@ -96,17 +96,21 @@ def singleScheduler(sch, optimizer, base_lr=1e-3, max_lr=1., gamma=1., factor=0.
 
 
 class LoadData(Dataset):
-    def __init__(self, dataload, Ht, z, norms=None, rev=False):
+    def __init__(self, dataload, Ht, ntype, z, rev=False):
         self.dataload = dataload
         self.Ht = Ht
+        self.ntype = ntype
         self.z = torch.diag_embed(z[:, None].tile(1, Ht.shape[-1])) # (count, size, size)
-        self.norms = norms
         self.rev = rev
 
     def __getitem__(self, index):
         x = self.dataload[index]  # (1, size, size)
-        if not self.rev: x = (self.z - x - self.Ht).inverse()     # (count, size, size)
-        return x if self.norms is None else (x, self.norms[index])
+        if not self.rev:
+            if self.ntype:
+                x = (self.z - x * self.Ht).inverse()  # (count, size, size)
+            else:
+                x = (self.z - x - self.Ht).inverse()  # (count, size, size)
+        return x
 
     def __len__(self):
         return self.dataload.shape[0]
@@ -328,13 +332,17 @@ def H2G(H, z):
     return torch.linalg.inv(torch.diag_embed(z[:, None].tile(1, H.shape[-1])) - H)  # (count, size, size)
 
 
-def sample(size: tuple, dist: str, strength: Union[float, torch.Tensor], dtype=torch.float32, device='cpu'):
-    if dist == 'normal':
-        # temp = torch.empty(size, dtype=dtype, device=device)
-        # torch.normal(mean=torch.zeros(size), std=strength, out=temp)
-        return torch.randn(size, dtype=dtype, device=device) * strength
+def sample(size: tuple, ntype: str, ndist: str, strength: Union[float, torch.Tensor], dtype=torch.float32, device='cpu'):
+    if ntype == 'x':
+        if ndist == 'normal':
+            return torch.normal(mean=0., std=strength, size=size, device=device) + 1
+        else:
+            return (2 * torch.rand(size, device=device) - 1) * strength + 1
+    elif ndist == 'normal':
+        return torch.normal(mean=0., std=strength, size=size, device=device, dtype=dtype)
     else:
-        return (2 * torch.rand(size, dtype=dtype, device=device) - 1) * strength
+        c = 1 if dtype in (torch.float32, torch.float64) else 1 + 1j
+        return (2 * torch.rand(size, dtype=dtype, device=device) - c) * strength
 
 
 def emb_hid_size_wrapper(model):

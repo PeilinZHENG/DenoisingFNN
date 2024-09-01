@@ -39,8 +39,8 @@ def Ham(kappa, L):
     return H
 
 
-def Noise(L, amount, dist, strength=(1., 0., 0.)):
-    H = torch.diag_embed(sample((amount, L ** 2), dist, strength[0])).type(torch.complex64)
+def Noise(L, amount, ntype, ndist, strength=(1., 0., 0.)):
+    H = torch.diag_embed(sample((amount, L ** 2), ntype, ndist, strength[0])).type(torch.complex64)
     for x in range(L):
         for y in range(L):
             n = l2c(x, y, L)
@@ -48,7 +48,7 @@ def Noise(L, amount, dist, strength=(1., 0., 0.)):
             ny = l2c(x, y + 1, L)
             n1 = l2c(x + 1, y + 1, L)
             n2 = l2c(x + 1, y - 1, L)
-            disorder = sample((4, amount), dist, torch.tensor(strength[1:]).repeat_interleave(2)[:, None],
+            disorder = sample((4, amount), ntype, ndist, torch.tensor(strength[1:]).repeat_interleave(2)[:, None],
                               dtype=torch.complex64)
             H[:, nx, n] = disorder[0]
             H[:, n, nx] = disorder[0].conj()
@@ -58,8 +58,8 @@ def Noise(L, amount, dist, strength=(1., 0., 0.)):
             H[:, n, n1] = disorder[2].conj()
             H[:, n2, n] = disorder[3]
             H[:, n, n2] = disorder[3].conj()
-    norm = torch.sqrt(torch.mean(torch.abs(H) ** 2, dim=(1, 2)))
-    return H.unsqueeze(1), norm   # (amount, 1, L ** 2, L ** 2) (amount,)
+    # norm = torch.sqrt(torch.mean(torch.abs(H) ** 2, dim=(1, 2)))  # (amount,)
+    return H.unsqueeze(1)   # (amount, 1, L ** 2, L ** 2)
 
 
 def nnn_mask(L):
@@ -99,18 +99,20 @@ if __name__ == '__main__':
     TYPE = 'test'
     amount = 2000
     strength = (.05, .05, .01)
-    noise_type = 'normal'
+    noise_dist = 'normal'
+    noise_type = 'x'
 
     # torch.manual_seed(0)
 
-    path = 'datasets/Chern_{}_{}'.format(L, noise_type)
+    path = 'datasets/Chern_{}_{}{}_{}'.format(L, noise_type, strength[0] if noise_type == '+' else 1 + strength[0],
+                                              noise_dist)
     mymkdir(path)
     path = '{}/{}'.format(path, TYPE)
     mymkdir(path)
 
     t = time.time()
 
-    Hs, norms = Noise(L, amount, noise_type, strength)
+    Hs = Noise(L, amount, noise_type, noise_dist, strength)
 
     # Hs, norms = [], []
     # mp.set_start_method('fork', force=True)
@@ -125,13 +127,12 @@ if __name__ == '__main__':
     # norms = torch.cat(norms, dim=0)         # (amount * processors,)
 
     delta_t = time.time() - t
-    print(delta_t, '\n', L, Hs.shape, norms.shape, strength)
+    print(delta_t, '\n', L, Hs.shape, strength)
     f = open('{}/info.txt'.format(path), 'w')
-    f.write(f'time={delta_t}\nL={L}\ndataset.shape={Hs.shape}\nnorms.shape={norms.shape}\nstrength={strength}')
+    f.write(f'time={delta_t}\nL={L}\ndataset.shape={Hs.shape}\nstrength={strength}')
     f.close()
-    print(norms)
 
     # save
     torch.save(Hs, '{}/dataset.pt'.format(path))  # (amount, 1, L ** 2, L ** 2)
-    torch.save(norms, '{}/norms.pt'.format(path))  # (amount,)
+    # torch.save(norms, '{}/norms.pt'.format(path))  # (amount,)
 

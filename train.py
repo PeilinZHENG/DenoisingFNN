@@ -223,13 +223,13 @@ def main_worker(args):
 
     traindata = torch.load('datasets/{}/train/dataset.pt'.format(args.data))
     valdata = torch.load('datasets/{}/test/dataset.pt'.format(args.data))
-    if args.norm:
-        trainnorms = torch.load('datasets/{}/train/norms.pt'.format(args.data))
-        valnorms = torch.load('datasets/{}/test/norms.pt'.format(args.data))
-    else:
-        trainnorms, valnorms = None, None
-    tra_ds = LoadData(traindata, Ht, z, trainnorms, args.rev)
-    val_ds = LoadData(valdata, Ht, z, valnorms, args.rev)
+    # if args.norm:
+    #     trainnorms = torch.load('datasets/{}/train/norms.pt'.format(args.data))
+    #     valnorms = torch.load('datasets/{}/test/norms.pt'.format(args.data))
+    # else:
+    #     trainnorms, valnorms = None, None
+    tra_ds = LoadData(traindata, Ht, args.noise_t, z, args.rev)
+    val_ds = LoadData(valdata, Ht, args.noise_t, z, args.rev)
     tra_ldr = DataLoader(tra_ds, batch_size=args.batch_size, shuffle=True, num_workers=args.workers, pin_memory=True)
     val_ldr = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=args.workers, pin_memory=True)
     temp = f'tra_ds:{len(tra_ds)}\ttra_ldr:{len(tra_ldr)}\tval_ds:{len(val_ds)}\tval_ldr:{len(val_ldr)}'
@@ -285,11 +285,9 @@ def train(tra_ldr, target, net, criterion, optimizer, epoch, args):
         # compute output
         output = net(data)
         # print(output[0])
-        if args.norm:
-            loss = criterion(output / norm, target / norm)
-        else:
-            loss = criterion(output, target)
-        loss = loss / len(data) / args.count
+        # if args.norm and not args.noise_t:
+        #     loss = criterion(output / norm, target / norm) / len(data) / args.count
+        loss = criterion(output, target) / len(data) / args.count
 
         # measure accuracy and record loss
         losses.update(loss.item(), data.shape[0])
@@ -332,11 +330,9 @@ def validate(val_ldr, target, net, criterion, args):
 
             # compute output
             output = net(data)
-            if args.norm:
-                loss = criterion(output / norm, target / norm)
-            else:
-                loss = criterion(output, target)
-            loss = loss / len(data) / args.count
+            # if args.norm and not args.noise_t:
+            #     loss = criterion(output / norm, target / norm) / len(data) / args.count
+            loss = criterion(output, target) / len(data) / args.count
 
             # measure accuracy and record loss
             losses.update(loss.item(), data.shape[0])

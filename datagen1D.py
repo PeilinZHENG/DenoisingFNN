@@ -24,18 +24,18 @@ def Ham(kappa, alpha, L):
     return H   # (L, L)
 
 
-def Noise(L, amount, dist, strength=(1., 0., 0.)):
-    H = torch.diag_embed(sample((amount, L), dist, strength[0])).type(torch.complex64)
+def Noise(L, amount, ntype, ndist, strength=(1., 0., 0.)):
+    H = torch.diag_embed(sample((amount, L), ntype, ndist, strength[0])).type(torch.complex64)
     for x in range(L):
         x1 = pbc(x + 1, L)
         x2 = pbc(x + 2, L)
-        disorder = sample((2, amount), dist, torch.tensor(strength[1:])[:, None], dtype=torch.complex64)
+        disorder = sample((2, amount), ntype, ndist, torch.tensor(strength[1:])[:, None], dtype=torch.complex64)
         H[:, x, x1] = disorder[0]
         H[:, x1, x] = disorder[0].conj()
         H[:, x, x2] = disorder[1]
         H[:, x2, x] = disorder[1].conj()
-    norm = torch.sqrt(torch.mean(torch.abs(H) ** 2, dim=(1, 2)))
-    return H.unsqueeze(1), norm   # (amount, 1, L, L)  (amount,)
+    # norm = torch.sqrt(torch.mean(torch.abs(H) ** 2, dim=(1, 2)))  # (amount,)
+    return H.unsqueeze(1)   # (amount, 1, L, L)
 
 
 def nnn_mask(L):
@@ -66,19 +66,21 @@ if __name__ == '__main__':
 
     TYPE = 'train'
     amount = 20000
-    strength = (.05, .05, 0.)
-    noise_type = 'uniform'
+    strength = (.01, .01, 0.)
+    noise_dist = 'uniform'
+    noise_type = 'x'
 
     # torch.manual_seed(0)
 
-    path = 'datasets/quasi_{}_{}'.format(L, noise_type)
+    path = 'datasets/quasi_{}_{}{}_{}'.format(L, noise_type, strength[0] if noise_type == '+' else 1 + strength[0],
+                                              noise_dist)
     mymkdir(path)
     path = '{}/{}'.format(path, TYPE)
     mymkdir(path)
 
     t = time.time()
 
-    Hs, norms = Noise(L, amount, noise_type, strength)
+    Hs = Noise(L, amount, noise_type, noise_dist, strength)
 
     # Hs, norms = [], []
     # mp.set_start_method('fork', force=True)
@@ -93,12 +95,11 @@ if __name__ == '__main__':
     # norms = torch.cat(norms, dim=0)         # (amount * processors,)
 
     delta_t = time.time() - t
-    print(delta_t, '\n', L, Hs.shape, norms.shape, strength)
+    print(delta_t, '\n', L, Hs.shape, strength)
     f = open('{}/info.txt'.format(path), 'w')
-    f.write(f'time={delta_t}\nL={L}\ndataset.shape={Hs.shape}\nnorms.shape={norms.shape}\nstrength={strength}')
+    f.write(f'time={delta_t}\nL={L}\ndataset.shape={Hs.shape}\nstrength={strength}')
     f.close()
-    print(norms)
 
     # save
     torch.save(Hs, '{}/dataset.pt'.format(path))  # (amount, 1, L, L)
-    torch.save(norms, '{}/norms.pt'.format(path))  # (amount,)
+    # torch.save(norms, '{}/norms.pt'.format(path))  # (amount,)
