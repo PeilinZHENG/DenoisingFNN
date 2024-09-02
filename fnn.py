@@ -486,8 +486,8 @@ class GLayer(nn.Module):
             restr_str = f'({self.restr},{self.kernel_size},{self.stride})'
         except AttributeError:
             restr_str = f'{self.restr}'
-        return 'input_size={}, output_size={}, restr={}, diago={}, hermi={}, dropout={:.3e}, disorder=(0, {:.3e}), dtype={}'.format(
-            self.fan_in, self.size, restr_str, self.diago, self.hermi, self.dropout, self.disorder[1], self.dtype)
+        return 'input_size={}, output_size={}, restr={}, diago={}, hermi={}, noise={}, dropout={:.3e}, disorder=(0, {:.3e}), dtype={}'.format(
+            self.fan_in, self.size, restr_str, self.diago, self.hermi, self.noise, self.dropout, self.disorder[1], self.dtype)
 
     @property
     def dropout(self):
