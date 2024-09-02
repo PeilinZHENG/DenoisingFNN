@@ -1,12 +1,12 @@
 ## Parameters of GPU
-gpu=2
+gpu=0
 threads=8
 
 # Parameters of Hamiltonian
 noise_s=0.01
-L=10
-dim=2
-data=Chern_${L}_x1.01_normal
+L=100
+dim=1
+data=quasi_${L}_x1.01_normal
 
 # Parameters of FNN
 NetID=00+
