@@ -64,8 +64,8 @@ if __name__ == '__main__':
 
     L = 100
 
-    TYPE = 'test'
-    amount = 2000
+    TYPE = 'train'
+    amount = 20000
     strength = (.01, .01, 0.)
     noise_dist = 'normal'
     noise_type = 'x'

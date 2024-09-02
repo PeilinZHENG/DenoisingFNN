@@ -126,8 +126,8 @@ def main(args):
         args.z_imag, args.count, args.num_layers, args.input_size, args.hidden_size, args.rev, args.retH))
     args.f.write('diago={}\trestr={}\treal={}\tinit_bound={}\tdrop={}\tdisor={}\tdouble={}\tfixed={}\n'.format(
         args.diago, args.restr, args.real, args.init_bound, args.drop, args.disor, args.double, args.fixed))
-    args.f.write('noise={}\tnorm={}\topt={}\tlr={}\tbetas={}\twd={}\tsch={}\tgamma={}\tstep_size={}\t\n'.format(
-        args.noise, args.norm, args.opt, args.lr, args.betas, args.wd, args.sch, args.gamma, args.ss))
+    args.f.write('noise={}\topt={}\tlr={}\tbetas={}\twd={}\tsch={}\tgamma={}\tstep_size={}\t\n'.format(
+        args.noise, args.opt, args.lr, args.betas, args.wd, args.sch, args.gamma, args.ss))
     args.f.write('seed={}\tdim={}\tdataset={}\tdevice={}\tworkers={}\tepochs={}\tstart_epoch={}\tbatch_size={}\n'.format(
         args.seed, args.dim, args.data, args.device, args.workers, args.epochs, args.start_epoch, args.batch_size))
     args.f.write('pretrained={}\n'.format(args.pretrained))
@@ -154,7 +154,7 @@ def main_worker(args):
         z = torch.tensor([1.]) + 1j * args.z_imag
     else:
         z = torch.linspace(-2, 2, args.count) + 1j * args.z_imag
-    torch.save(z, '{}/z.pt'.format(args.path))
+    # torch.save(z, '{}/z.pt'.format(args.path))
     if args.rev:
         model = RFNN(z, args.num_layers, args.input_size, args.hidden_size, True, args.diago, args.restr,
                      args.real, args.noise, args.drop, args.disor, args.init_bound, args.double, args.fixed)
@@ -223,11 +223,6 @@ def main_worker(args):
 
     traindata = torch.load('datasets/{}/train/dataset.pt'.format(args.data))
     valdata = torch.load('datasets/{}/test/dataset.pt'.format(args.data))
-    # if args.norm:
-    #     trainnorms = torch.load('datasets/{}/train/norms.pt'.format(args.data))
-    #     valnorms = torch.load('datasets/{}/test/norms.pt'.format(args.data))
-    # else:
-    #     trainnorms, valnorms = None, None
     tra_ds = LoadData(traindata, Ht, args.noise_t, z, args.rev)
     val_ds = LoadData(valdata, Ht, args.noise_t, z, args.rev)
     tra_ldr = DataLoader(tra_ds, batch_size=args.batch_size, shuffle=True, num_workers=args.workers, pin_memory=True)
@@ -276,17 +271,11 @@ def train(tra_ldr, target, net, criterion, optimizer, epoch, args):
 
     end = time.time()
     for i, data in enumerate(tra_ldr):
-        if args.norm:
-            norm = data[1][:, None, None, None].to(args.device, non_blocking=True)  # (bz, 1, 1, 1)
-            data = data[0].to(args.device, non_blocking=True)  # (bz, count, size, size)
-        else:
-            data = data.to(args.device, non_blocking=True)   # (bz, count, size, size)
+        data = data.to(args.device, non_blocking=True)   # (bz, count, size, size)
 
         # compute output
         output = net(data)
         # print(output[0])
-        # if args.norm and not args.noise_t:
-        #     loss = criterion(output / norm, target / norm) / len(data) / args.count
         loss = criterion(output, target) / len(data) / args.count
 
         # measure accuracy and record loss
@@ -294,9 +283,6 @@ def train(tra_ldr, target, net, criterion, optimizer, epoch, args):
 
         # compute gradient and do SGD step
         optimizer.zero_grad()
-        # if args.rev:
-        #     loss.backward(retain_graph=True)
-        # else:
         loss.backward()
         nn.utils.clip_grad_norm_(net.parameters(), 10.)
         optimizer.step()
@@ -322,16 +308,10 @@ def validate(val_ldr, target, net, criterion, args):
     with torch.no_grad():
         end = time.time()
         for i, data in enumerate(val_ldr):
-            if args.norm:
-                norm = data[1][:, None, None, None].to(args.device, non_blocking=True)  # (bz, 1, 1, 1)
-                data = data[0].to(args.device, non_blocking=True)  # (bz, count, size, size)
-            else:
-                data = data.to(args.device, non_blocking=True)  # (bz, count, size, size)
+            data = data.to(args.device, non_blocking=True)  # (bz, count, size, size)
 
             # compute output
             output = net(data)
-            # if args.norm and not args.noise_t:
-            #     loss = criterion(output / norm, target / norm) / len(data) / args.count
             loss = criterion(output, target) / len(data) / args.count
 
             # measure accuracy and record loss
@@ -373,7 +353,7 @@ if __name__ == '__main__':
     if args.noise_s < 1e-8:
         args.noise = None
     else:
-        args.noise = (args.data.endswith('normal'), args.noise_t, args.noise_s)
+        args.noise = (args.noise_t, args.data.endswith('normal'), args.noise_s)
 
     path = 'models{}/{}'.format('R' if args.rev else '', args.data)
     mymkdir(path)
