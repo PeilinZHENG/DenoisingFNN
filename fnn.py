@@ -194,7 +194,7 @@ class GLayer(nn.Module):
         super(GLayer, self).__init__()
         self.register_buffer('probs', torch.clamp(torch.tensor(1 - drop, dtype=torch.float32), min=0, max=1))
         self.sigma = abs(sigma)
-        self.noise = noise
+        self.noise = noise if noise is not None and noise[2] > 1e-10 else None
         if output_size is None:
             assert type(restr) is tuple
             self.restr = restr[0]

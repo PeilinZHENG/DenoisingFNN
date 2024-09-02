@@ -17,7 +17,8 @@ NetID = '00+'
 rev = False
 amount = 5
 ntype = 'x'
-strength = (.01, .01, 0.002)
+noise_s = 0.001
+strength = (.01, .01, .002)
 p = 5
 
 dim = 2 if data.startswith('Chern') else 1
@@ -77,7 +78,7 @@ if __name__ == '__main__':
     count, input_size, hidden_size, diago, restr, real, double, fixed, noise = readinfo(info_path)
     # print(count, input_size, hidden_size, diago, restr, real, double, fixed, noise)
 
-    # noise = None
+    noise = (ntype == 'x', data.endswith('normal'), noise_s)
 
     main()
 
