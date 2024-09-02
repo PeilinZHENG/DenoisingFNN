@@ -445,7 +445,7 @@ class GLayer(nn.Module):
             b = self.noise_wrap(self.h).type(self.cdtype)
         return b
 
-    def noise_wrap(self, x):  # self.noise = (True/False: prod/add, True/False: normal/uniform, strength)
+    def noise_wrap(self, x):  # self.noise = (True/False: times/add, True/False: normal/uniform, strength)
         if self.noise is None:
             return x
         elif self.noise[0]:

@@ -105,12 +105,15 @@ class LoadData(Dataset):
 
     def __getitem__(self, index):
         x = self.dataload[index]  # (1, size, size)
-        if not self.rev:
+        if self.rev:
             if self.ntype:
-                x = (self.z - x * self.Ht).inverse()  # (count, size, size)
+                return (x - 1) * self.Ht  # (count, size, size)
             else:
-                x = (self.z - x - self.Ht).inverse()  # (count, size, size)
-        return x
+                return x  # (count, size, size)
+        elif self.ntype:
+            return (self.z - x * self.Ht).inverse()  # (count, size, size)
+        else:
+            return (self.z - x - self.Ht).inverse()  # (count, size, size)
 
     def __len__(self):
         return self.dataload.shape[0]

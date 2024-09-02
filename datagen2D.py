@@ -100,7 +100,7 @@ if __name__ == '__main__':
     amount = 2000
     strength = (.01, .01, .002)
     noise_dist = 'normal'
-    noise_type = 'x'
+    noise_type = 'x'         # True: times (x), False: add (+)
 
     # torch.manual_seed(0)
 

@@ -77,7 +77,7 @@ parser.add_argument('--restr', default=False,
 parser.add_argument('--real', action='store_true',
                     help='All parameters are real')
 parser.add_argument('--noise_t', action='store_true',
-                    help='noise type, True: prod, False: add')
+                    help='noise type, True: times (x), False: add (+)')
 parser.add_argument('--noise_s', default=0., type=float,
                     help='noise strength')
 parser.add_argument('--init_bound', default=1., type=float,
@@ -211,7 +211,7 @@ def main_worker(args):
     Ht = Ham(*Ht_para, L)
     if args.double: Ht = Ht.type(torch.complex128)
     torch.save(Ht, '{}/Ht.pt'.format(args.path))
-    if args.rev:   # debug
+    if args.rev:
         if args.fixed:
             target = torch.zeros_like(Ht, device=args.device)  # (size, size)
         else:
@@ -227,9 +227,9 @@ def main_worker(args):
     val_ds = LoadData(valdata, Ht, args.noise_t, z, args.rev)
     tra_ldr = DataLoader(tra_ds, batch_size=args.batch_size, shuffle=True, num_workers=args.workers, pin_memory=True)
     val_ldr = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=args.workers, pin_memory=True)
-    temp = f'tra_ds:{len(tra_ds)}\ttra_ldr:{len(tra_ldr)}\tval_ds:{len(val_ds)}\tval_ldr:{len(val_ldr)}'
-    print(temp)
-    args.f.write('{}\n\n'.format(temp))
+    ds_info = f'tra_ds:{len(tra_ds)}\ttra_ldr:{len(tra_ldr)}\tval_ds:{len(val_ds)}\tval_ldr:{len(val_ldr)}'
+    print(ds_info)
+    args.f.write('{}\n\n'.format(ds_info))
     args.f.flush()
 
     for epoch in range(args.start_epoch, args.epochs):
@@ -310,9 +310,8 @@ def validate(val_ldr, target, net, criterion, args):
         for i, data in enumerate(val_ldr):
             data = data.to(args.device, non_blocking=True)  # (bz, count, size, size)
 
-            # compute output
-            output = net(data)
-            loss = criterion(output, target) / len(data) / args.count
+            # compute loss
+            loss = criterion(net(data), target) / len(data) / args.count
 
             # measure accuracy and record loss
             losses.update(loss.item(), data.shape[0])
