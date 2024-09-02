@@ -354,6 +354,8 @@ if __name__ == '__main__':
     else:
         args.noise = (args.noise_t, args.data.endswith('normal'), args.noise_s)
 
+    args.fixed = args.fixed or not args.rev
+
     path = 'models{}/{}'.format('R' if args.rev else '', args.data)
     mymkdir(path)
     path = '{}/{}-layer'.format(path, args.num_layers)
