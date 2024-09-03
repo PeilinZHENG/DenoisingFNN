@@ -10,15 +10,15 @@ os.environ['CUDA_VISIBLE_DEVICES'] = '0'
 os.environ['CUDA_LAUNCH_BLOCKING'] = '1'
 torch.manual_seed(1)
 
-L = 10
-data = f'Chern_{L}_+0.05_normal'
+L = 100
+data = f'quasi_{L}_x1.05_normal'
 num_layers = 2
 NetID = '0+'
 rev = False
 amount = 5
 ntype = 'x'
-noise_s = 0.001
-strength = (.01, .01, .002)
+noise_s = 0.00
+strength = (0.05, 0.05, 0.0)
 p = 5
 
 dim = 2 if data.startswith('Chern') else 1
@@ -43,8 +43,10 @@ def main():
         model = FNN(torch.zeros(count, dtype=torch.complex128 if double else torch.complex64), num_layers, input_size,
                     hidden_size, True, diago, restr, real, noise, double=double, retH=True)
 
-    checkpoint = torch.load(f'{path}/checkpoint_0050.pth.tar', map_location="cpu")
+    checkpoint = torch.load(f'{path}/model_best.pth.tar', map_location="cpu")
     model.load_state_dict(checkpoint['state_dict'], strict=True)
+    if model.z[0].imag < 1e-3:
+        model.z = model.z + 1j * (1e-3 - model.z[0].imag)
     model = model.to(device)
     print(model)
 

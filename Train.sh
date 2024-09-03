@@ -27,7 +27,7 @@ drop=0
 disor=0
 
 opt=Adam
-lr=1e-3
+lr=1e-4
 wd=0
 betas=0.9,0.999
 sch=StepLR
