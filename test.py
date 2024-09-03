@@ -11,9 +11,9 @@ os.environ['CUDA_LAUNCH_BLOCKING'] = '1'
 torch.manual_seed(1)
 
 L = 10
-data = f'Chern_{L}_x1.01_normal'
+data = f'Chern_{L}_+0.05_normal'
 num_layers = 2
-NetID = '00+'
+NetID = '0+'
 rev = False
 amount = 5
 ntype = 'x'

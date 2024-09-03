@@ -96,9 +96,9 @@ if __name__ == '__main__':
 
     L = 10
 
-    TYPE = 'test'
-    amount = 2000
-    strength = (.01, .01, .002)
+    TYPE = 'train'
+    amount = 20000
+    strength = (.05, .05, .01)
     noise_dist = 'normal'
     noise_type = 'x'         # True: times (x), False: add (+)
 
