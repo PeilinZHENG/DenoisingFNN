@@ -24,7 +24,7 @@ def Ham(kappa, alpha, L):
     return H   # (L, L)
 
 
-def Noise(L, amount, ntype, ndist, strength=(1., 0., 0.)):
+def Noise(L, amount, ntype: bool, ndist: bool, strength=(1., 0., 0.)):
     H = torch.diag_embed(sample((amount, L), ntype, ndist, strength[0])).type(torch.complex64)
     for x in range(L):
         x1 = pbc(x + 1, L)
@@ -67,13 +67,14 @@ if __name__ == '__main__':
     TYPE = 'test'
     amount = 2000
     strength = (.05, .05, 0.)
-    noise_dist = 'normal'
-    noise_type = 'x'     # True: times (x), False: add (+)
+    noise_dist = True  # True: normal, False: uniform
+    noise_type = True  # True: times (x), False: add (+)
 
     # torch.manual_seed(0)
 
-    path = 'datasets/quasi_{}_{}{}_{}'.format(L, noise_type, strength[0] if noise_type == '+' else 1 + strength[0],
-                                              noise_dist)
+    path = 'datasets/quasi_{}_{}{}_{}'.format(L, 'x' if noise_type else '+',
+                                              1 + strength[0] if noise_type else strength[0],
+                                              'normal' if noise_dist else 'uniform')
     mymkdir(path)
     path = '{}/{}'.format(path, TYPE)
     mymkdir(path)

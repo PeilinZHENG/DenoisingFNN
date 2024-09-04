@@ -335,13 +335,13 @@ def H2G(H, z):
     return torch.linalg.inv(torch.diag_embed(z[:, None].tile(1, H.shape[-1])) - H)  # (count, size, size)
 
 
-def sample(size: tuple, ntype: str, ndist: str, strength: Union[float, torch.Tensor], dtype=torch.float32, device='cpu'):
-    if ntype == 'x':
-        if ndist == 'normal':
+def sample(size: tuple, ntype: bool, ndist: bool, strength: Union[float, torch.Tensor], dtype=torch.float32, device='cpu'):
+    if ntype:
+        if ndist:
             return torch.randn(size, device=device) * strength + 1
         else:
             return (2 * torch.rand(size, device=device) - 1) * strength + 1
-    elif ndist == 'normal':
+    elif ndist:
         return torch.randn(size, dtype=dtype, device=device) * strength
     else:
         c = 1 if dtype in (torch.float32, torch.float64) else 1 + 1j

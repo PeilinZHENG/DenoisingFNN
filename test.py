@@ -16,7 +16,7 @@ num_layers = 2
 NetID = '0+'
 rev = False
 amount = 5
-ntype = 'x'
+ntype = True  # True: times (x), False: add (+)
 noise_s = 0.005
 strength = (0.05, 0.05, 0.0)
 p = 10
@@ -29,11 +29,11 @@ def main():
     if dim == 1:
         from datagen1D import Ham, Noise
         Ht_para = (2, (math.sqrt(5) - 1) / 2)
-        noises = Noise(L, amount, ntype, data[data.index('_', -8) + 1:], strength)
+        noises = Noise(L, amount, ntype, data.endswith('normal'), strength)
     else:
         from datagen2D import Ham, Noise
         Ht_para = (0.75,)
-        noises = Noise(L, amount, ntype, data[data.index('_', -8) + 1:], strength)
+        noises = Noise(L, amount, ntype, data.endswith('normal'), strength)
     noises = noises.to(device)    # (amount, 1, size, size)
 
     if rev:
@@ -56,11 +56,9 @@ def main():
     if ntype == 'x':
         noises = Ht * (noises - 1)
     Gt = H2G(Ht, model.z)             # (count, size, size)
-    Hr = Ht + noises                   # (amount, 1, size, size)
+    Hr = Ht + noises                  # (amount, 1, size, size)
     Gr = H2G(Hr, model.z)             # (amount, count, size, size)
     print('NoiseH:', noises.flatten(start_dim=2).norm(dim=2).mean(dim=1).cpu().numpy())
-    norms = noises.norm(dim=(-2, -1), keepdim=True)
-    print(norms.shape, (Ht / norms).shape)
     print('NoiseG:', (Gr - Gt).flatten(start_dim=2).norm(dim=2).mean(dim=1).cpu().numpy())
     with torch.no_grad():
         for i in range(p):

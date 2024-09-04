@@ -17,7 +17,7 @@ num_layers = 2
 NetID = '00+'
 rev = False
 amount = 5
-ntype = 'x'
+ntype = True  # True: times (x), False: add (+)
 strength = (.01, .01, 0.)
 save, show = False, True
 
@@ -41,11 +41,11 @@ def recover(path):
     if dim == 1:
         from datagen1D import Ham, Noise
         Ht_para = (2, (math.sqrt(5) - 1) / 2)
-        noises = Noise(L, amount, ntype, data[data.index('_', -8) + 1:], strength)
+        noises = Noise(L, amount, ntype, data.endswith('normal'), strength)
     else:
         from datagen2D import Ham, Noise
         Ht_para = (0.75,)
-        noises = Noise(L, amount, ntype, data[data.index('_', -8) + 1:], strength)
+        noises = Noise(L, amount, ntype, data.endswith('normal'), strength)
     noises = noises.to(device)     # (amount, 1, size, size)
 
     if rev:

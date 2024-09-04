@@ -15,7 +15,11 @@ parser = argparse.ArgumentParser(description="FNN")
 parser.add_argument('-t', '--threads', default=8, type=int, metavar='N',
                     help='number of threads (default: 8)')
 parser.add_argument('--data', type=str, metavar='DIR',
-                    help='dataset name')
+                    help='target model name')
+parser.add_argument('--strength',
+                    help='noise strength')
+parser.add_argument('--noise_d', action='store_true',
+                    help='noise distribution')
 parser.add_argument('--dim', type=int, metavar='N',
                     help='Hamiltonian dimension ')
 parser.add_argument('-j', '--workers', default=32, type=int, metavar='N',
@@ -24,10 +28,14 @@ parser.add_argument('--epochs', default=101, type=int, metavar='N',
                     help='number of total epochs to run')
 parser.add_argument('--start_epoch', default=0, type=int, metavar='N',
                     help='manual epoch number (useful on restarts)')
-parser.add_argument('-b', '--batch-size', default=4096, type=int, metavar='N',
-                    help='mini-batch size (default: 4096), this is the total '
+parser.add_argument('-b', '--batch_size', default=256, type=int, metavar='N',
+                    help='mini-batch size (default: 256), this is the total '
                          'batch size of all GPUs on the current node when '
                          'using Data Parallel or Distributed Data Parallel')
+parser.add_argument('--train_bc', default=79, type=int, metavar='N',
+                    help='train batch cycle')
+parser.add_argument('--val_bc', default=8, type=int, metavar='N',
+                    help='validation batch cycle')
 parser.add_argument('--norm', action='store_true',
                     help='loss with normalization factor')
 parser.add_argument('--opt', default='SGD', type=str, metavar='OPT',
@@ -103,11 +111,11 @@ os.environ['NUMEXPR_NUM_THREADS'] = str(args.threads)
 torch.set_num_threads(args.threads)
 
 if args.dim == 1:
-    from datagen1D import Ham
+    from datagen1D import Ham, Noise
     L = args.input_size
     Ht_para = (2, (math.sqrt(5) - 1) / 2)
 else:
-    from datagen2D import Ham
+    from datagen2D import Ham, Noise
     L = round(math.sqrt(args.input_size))
     Ht_para = (0.75,)
 
@@ -128,8 +136,10 @@ def main(args):
         args.diago, args.restr, args.real, args.init_bound, args.drop, args.disor, args.double, args.fixed))
     args.f.write('noise={}\tnorm={}\topt={}\tlr={}\tbetas={}\twd={}\tsch={}\tgamma={}\tstep_size={}\n'.format(
         args.noise, args.norm, args.opt, args.lr, args.betas, args.wd, args.sch, args.gamma, args.ss))
-    args.f.write('seed={}\tdim={}\tdataset={}\tdevice={}\tworkers={}\tepochs={}\tstart_epoch={}\tbatch_size={}\n'.format(
-        args.seed, args.dim, args.data, args.device, args.workers, args.epochs, args.start_epoch, args.batch_size))
+    args.f.write('seed={}\tdim={}\tdataset={}\tdevice={}\tworkers={}\tepochs={}\tstart_epoch={}\n'.format(
+        args.seed, args.dim, args.data, args.device, args.workers, args.epochs, args.start_epoch))
+    args.f.write('strength={}\tbatch_size={}\ttrain_bc={}\tval_bc={}\n'.format(
+        args.strength, args.batch_size, args.train_bc, args.val_bc))
     args.f.write('pretrained={}\n'.format(args.pretrained))
     args.f.write('resume={}\n\n'.format(args.resume))
     args.f.flush()
@@ -221,23 +231,12 @@ def main_worker(args):
     else:
         target = H2G(Ht, z).to(args.device)                    # (count, size, size)
 
-    traindata = torch.load('datasets/{}/train/dataset.pt'.format(args.data))
-    valdata = torch.load('datasets/{}/test/dataset.pt'.format(args.data))
-    tra_ds = LoadData(traindata, Ht, args.noise_t, z, args.rev)
-    val_ds = LoadData(valdata, Ht, args.noise_t, z, args.rev)
-    tra_ldr = DataLoader(tra_ds, batch_size=args.batch_size, shuffle=True, num_workers=args.workers, pin_memory=True)
-    val_ldr = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=args.workers, pin_memory=True)
-    ds_info = f'tra_ds:{len(tra_ds)}\ttra_ldr:{len(tra_ldr)}\tval_ds:{len(val_ds)}\tval_ldr:{len(val_ldr)}'
-    print(ds_info)
-    args.f.write('{}\n\n'.format(ds_info))
-    args.f.flush()
-
     for epoch in range(args.start_epoch, args.epochs):
         # train for one epoch
-        train(tra_ldr, target, model, criterion, optimizer, epoch, args)
+        train(target, model, criterion, optimizer, epoch, args)
 
         # evaluate on validation set
-        val_loss = validate(val_ldr, target, model, criterion, args)
+        val_loss = validate(target, model, criterion, args)
 
         # scheduler the learning rate
         scheduler.step()
@@ -261,18 +260,18 @@ def main_worker(args):
             }, False, '{}/checkpoint_{:04d}.pth.tar'.format(args.path, epoch), args)
 
 
-def train(tra_ldr, target, net, criterion, optimizer, epoch, args):
+def train(target, net, criterion, optimizer, epoch, args):
     batch_time = AverageMeter('Time', ':6.3f')
     losses = AverageMeter('Loss', ':.4e')
-    progress = ProgressMeter(len(tra_ldr), [batch_time, losses], prefix="Epoch: [{}]".format(epoch))
+    progress = ProgressMeter(args.train_bc, [batch_time, losses], prefix="Epoch: [{}]".format(epoch))
 
     # switch to train mode
     net.train()
     norms = 1.
     end = time.time()
-    for i, data in enumerate(tra_ldr):
-        data = data.to(args.device, non_blocking=True)                # (bz, count, size, size)
-        if args.norm: norms = data.norm(dim=(-2, -1), keepdim=True)   # (bz, 1, 1, 1)
+    for i in range(args.train_bc):
+        data = Noise(L, args.batch_size, args.noise_t, args.noise_d, args.strength).to(args.device, non_blocking=True)  # (bz, count, size, size)
+        if args.norm: norms = data.norm(dim=(-2, -1), keepdim=True)  # (bz, 1, 1, 1)
 
         # compute output
         output = net(data)
@@ -298,10 +297,10 @@ def train(tra_ldr, target, net, criterion, optimizer, epoch, args):
     args.loss_record.append(float(f'{losses.avg:.4e}'))
 
 
-def validate(val_ldr, target, net, criterion, args):
+def validate(target, net, criterion, args):
     batch_time = AverageMeter('Time', ':6.3f')
     losses = AverageMeter('Loss', ':.4e')
-    progress = ProgressMeter(len(val_ldr), [batch_time, losses], prefix='Test: ')
+    progress = ProgressMeter(args.val_bc, [batch_time, losses], prefix='Test: ')
 
     # switch to evaluate mode
     net.eval()
@@ -309,8 +308,8 @@ def validate(val_ldr, target, net, criterion, args):
     with torch.no_grad():
         norms = 1.
         end = time.time()
-        for i, data in enumerate(val_ldr):
-            data = data.to(args.device, non_blocking=True)               # (bz, count, size, size)
+        for i in range(args.val_bc):
+            data = Noise(L, args.batch_size, args.noise_t, args.noise_d, args.strength).to(args.device, non_blocking=True)  # (bz, count, size, size)
             if args.norm: norms = data.norm(dim=(-2, -1), keepdim=True)  # (bz, 1, 1, 1)
 
             # compute loss
@@ -336,6 +335,7 @@ def validate(val_ldr, target, net, criterion, args):
 
 
 if __name__ == '__main__':
+    args.strength = tuple(map(float, args.strength.split(',')))
     args.hidden_size = tuple(map(None_or_int, args.hidden_size.split(',')))
     if len(args.hidden_size) == 1:
         args.hidden_size = args.hidden_size[0]
@@ -355,11 +355,13 @@ if __name__ == '__main__':
     if args.noise_s < 1e-8:
         args.noise = None
     else:
-        args.noise = (args.noise_t, args.data.endswith('normal'), args.noise_s)
+        args.noise = (args.noise_t, args.noise_d, args.noise_s)
 
     args.fixed = args.fixed or not args.rev
 
-    path = 'models{}/{}'.format('R' if args.rev else '', args.data)
+    path = 'models{}/{}_{}_{}{}_RTD_{}'.format('R' if args.rev else '', args.data, L, 'x' if args.noise_t else '+',
+                                               1 + args.strength[0] if args.noise_t else args.strength[0],
+                                               'normal' if args.noise_d else 'uniform')
     mymkdir(path)
     path = '{}/{}-layer'.format(path, args.num_layers)
     mymkdir(path)
