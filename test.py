@@ -17,9 +17,9 @@ NetID = '0+'
 rev = False
 amount = 5
 ntype = 'x'
-noise_s = 0.00
+noise_s = 0.005
 strength = (0.05, 0.05, 0.0)
-p = 5
+p = 10
 
 dim = 2 if data.startswith('Chern') else 1
 
@@ -59,6 +59,8 @@ def main():
     Hr = Ht + noises                   # (amount, 1, size, size)
     Gr = H2G(Hr, model.z)             # (amount, count, size, size)
     print('NoiseH:', noises.flatten(start_dim=2).norm(dim=2).mean(dim=1).cpu().numpy())
+    norms = noises.norm(dim=(-2, -1), keepdim=True)
+    print(norms.shape, (Ht / norms).shape)
     print('NoiseG:', (Gr - Gt).flatten(start_dim=2).norm(dim=2).mean(dim=1).cpu().numpy())
     with torch.no_grad():
         for i in range(p):

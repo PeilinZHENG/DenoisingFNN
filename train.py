@@ -126,8 +126,8 @@ def main(args):
         args.z_imag, args.count, args.num_layers, args.input_size, args.hidden_size, args.rev, args.retH))
     args.f.write('diago={}\trestr={}\treal={}\tinit_bound={}\tdrop={}\tdisor={}\tdouble={}\tfixed={}\n'.format(
         args.diago, args.restr, args.real, args.init_bound, args.drop, args.disor, args.double, args.fixed))
-    args.f.write('noise={}\topt={}\tlr={}\tbetas={}\twd={}\tsch={}\tgamma={}\tstep_size={}\t\n'.format(
-        args.noise, args.opt, args.lr, args.betas, args.wd, args.sch, args.gamma, args.ss))
+    args.f.write('noise={}\tnorm={}\topt={}\tlr={}\tbetas={}\twd={}\tsch={}\tgamma={}\tstep_size={}\n'.format(
+        args.noise, args.norm, args.opt, args.lr, args.betas, args.wd, args.sch, args.gamma, args.ss))
     args.f.write('seed={}\tdim={}\tdataset={}\tdevice={}\tworkers={}\tepochs={}\tstart_epoch={}\tbatch_size={}\n'.format(
         args.seed, args.dim, args.data, args.device, args.workers, args.epochs, args.start_epoch, args.batch_size))
     args.f.write('pretrained={}\n'.format(args.pretrained))
@@ -268,15 +268,16 @@ def train(tra_ldr, target, net, criterion, optimizer, epoch, args):
 
     # switch to train mode
     net.train()
-
+    norms = 1.
     end = time.time()
     for i, data in enumerate(tra_ldr):
-        data = data.to(args.device, non_blocking=True)   # (bz, count, size, size)
+        data = data.to(args.device, non_blocking=True)                # (bz, count, size, size)
+        if args.norm: norms = data.norm(dim=(-2, -1), keepdim=True)   # (bz, 1, 1, 1)
 
         # compute output
         output = net(data)
         # print(output[0])
-        loss = criterion(output, target) / len(data) / args.count
+        loss = criterion(output / norms, target / norms) / len(data) / args.count
 
         # measure accuracy and record loss
         losses.update(loss.item(), data.shape[0])
@@ -306,12 +307,14 @@ def validate(val_ldr, target, net, criterion, args):
     net.eval()
 
     with torch.no_grad():
+        norms = 1.
         end = time.time()
         for i, data in enumerate(val_ldr):
-            data = data.to(args.device, non_blocking=True)  # (bz, count, size, size)
+            data = data.to(args.device, non_blocking=True)               # (bz, count, size, size)
+            if args.norm: norms = data.norm(dim=(-2, -1), keepdim=True)  # (bz, 1, 1, 1)
 
             # compute loss
-            loss = criterion(net(data), target) / len(data) / args.count
+            loss = criterion(net(data) / norms, target / norms) / len(data) / args.count
 
             # measure accuracy and record loss
             losses.update(loss.item(), data.shape[0])
