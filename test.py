@@ -10,10 +10,10 @@ os.environ['CUDA_VISIBLE_DEVICES'] = '0'
 os.environ['CUDA_LAUNCH_BLOCKING'] = '1'
 torch.manual_seed(1)
 
-L = 100
-data = f'quasi_{L}_x1.05_normal'
+L = 10
+data = f'Chern_{L}_+0.05_normal'
 num_layers = 2
-NetID = '03+'
+NetID = '00+'
 rev = False
 amount = 5
 ntype = True  # True: times (x), False: add (+)
@@ -53,8 +53,7 @@ def main():
     # data and target
     Ht = Ham(*Ht_para, L).to(device)  # (size, size)
     if double: Ht = Ht.type(torch.complex128)
-    if ntype == 'x':
-        noises = Ht * (noises - 1)
+    if ntype: noises = noises * Ht - Ht
     Gt = H2G(Ht, model.z)             # (count, size, size)
     Hr = Ht + noises                  # (amount, 1, size, size)
     Gr = H2G(Hr, model.z)             # (amount, count, size, size)
@@ -68,6 +67,9 @@ def main():
             errorG = (Gr - Gt).flatten(start_dim=2).norm(dim=2).mean(dim=1).cpu().numpy()
             print(f'{i + 1}\tErrorH:\t{errorH}')
             print(f'{i + 1}\tErrorG:\t{errorG}')
+        H = model.layers[-1].h_bias()
+        T = model.layers[-1].t_weight()
+        print(f'Last Layer:\tdH={(H - Ht).flatten().norm().cpu().numpy()}\tT={T.flatten().norm().cpu().numpy()}')
 
 
 
@@ -80,7 +82,7 @@ if __name__ == '__main__':
     count, input_size, hidden_size, diago, restr, real, double, fixed, noise = readinfo(info_path)
     # print(count, input_size, hidden_size, diago, restr, real, double, fixed, noise)
 
-    noise = (ntype == 'x', data.endswith('normal'), noise_s)
+    noise = (ntype, data.endswith('normal'), noise_s)
 
     main()
 

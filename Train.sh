@@ -1,15 +1,15 @@
 ## Parameters of GPU
-gpu=5
+gpu=3
 threads=8
 
 # Parameters of Hamiltonian
-noise_s=0
+noise_s=0.005
 L=100
 dim=1
 data=quasi_${L}_x1.05_normal
 
 # Parameters of FNN
-NetID=0+
+NetID=003+
 z_imag=1e-3
 count=51
 num_layers=2

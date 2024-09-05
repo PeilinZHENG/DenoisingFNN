@@ -64,8 +64,7 @@ def recover(path):
     # data and target
     Ht = Ham(*Ht_para, L).to(device)  # (size, size)
     if double: Ht = Ht.type(torch.complex128)
-    if ntype == 'x':
-        noises = Ht * (noises - 1)
+    if ntype: noises = noises * Ht - Ht
     Gt = H2G(Ht, model.z)             # (count, size, size)
     G0 = H2G(Ht + noises, model.z)     # (amount, count, size, size)
     print('NoiseH:', noises.flatten(start_dim=2).norm(dim=2).mean(dim=1).cpu().numpy())

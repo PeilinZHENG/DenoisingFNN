@@ -107,9 +107,9 @@ class LoadData(Dataset):
         x = self.dataload[index]  # (1, size, size)
         if self.rev:
             if self.ntype:
-                return (x - 1) * self.Ht  # (count, size, size)
+                return x * self.Ht - self.Ht         # (1, size, size)
             else:
-                return x  # (count, size, size)
+                return x                             # (1, size, size)
         elif self.ntype:
             return (self.z - x * self.Ht).inverse()  # (count, size, size)
         else:

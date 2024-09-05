@@ -217,7 +217,6 @@ def main_worker(args):
     # # jit compile model
     # compiled_model = torch.compile(model)
 
-    # Data loading code
     Ht = Ham(*Ht_para, L)
     if args.double: Ht = Ht.type(torch.complex128)
     torch.save(Ht, '{}/Ht.pt'.format(args.path))
@@ -230,13 +229,14 @@ def main_worker(args):
         target = Ht.to(args.device)                            # (size, size)
     else:
         target = H2G(Ht, z).to(args.device)                    # (count, size, size)
+    z = torch.diag_embed(z[:, None].tile(1, Ht.shape[-1]))  # (count, size, size)
 
     for epoch in range(args.start_epoch, args.epochs):
         # train for one epoch
-        train(target, model, criterion, optimizer, epoch, args)
+        train(target, model, criterion, optimizer, epoch, Ht, z, args)
 
         # evaluate on validation set
-        val_loss = validate(target, model, criterion, args)
+        val_loss = validate(target, model, criterion, Ht, z, args)
 
         # scheduler the learning rate
         scheduler.step()
@@ -260,7 +260,19 @@ def main_worker(args):
             }, False, '{}/checkpoint_{:04d}.pth.tar'.format(args.path, epoch), args)
 
 
-def train(target, net, criterion, optimizer, epoch, args):
+def wrapper(noises, Ht, z, args):
+    if args.rev:
+        if args.noise_t:
+            return noises * Ht - Ht         # (1, size, size)
+        else:
+            return noises                   # (1, size, size)
+    elif args.noise_t:
+        return (z - noises * Ht).inverse()  # (count, size, size)
+    else:
+        return (z - noises - Ht).inverse()  # (count, size, size)
+
+
+def train(target, net, criterion, optimizer, epoch, Ht, z, args):
     batch_time = AverageMeter('Time', ':6.3f')
     losses = AverageMeter('Loss', ':.4e')
     progress = ProgressMeter(args.train_bc, [batch_time, losses], prefix="Epoch: [{}]".format(epoch))
@@ -270,8 +282,9 @@ def train(target, net, criterion, optimizer, epoch, args):
     norms = 1.
     end = time.time()
     for i in range(args.train_bc):
-        data = Noise(L, args.batch_size, args.noise_t, args.noise_d, args.strength).to(args.device, non_blocking=True)  # (bz, count, size, size)
-        if args.norm: norms = data.norm(dim=(-2, -1), keepdim=True)  # (bz, 1, 1, 1)
+        noises = Noise(L, args.batch_size, args.noise_t, args.noise_d, args.strength)
+        data = wrapper(noises, Ht, z, args).to(args.device, non_blocking=True)  # (bz, count, size, size)
+        if args.norm: norms = data.norm(dim=(-2, -1), keepdim=True)             # (bz, 1, 1, 1)
 
         # compute output
         output = net(data)
@@ -297,7 +310,7 @@ def train(target, net, criterion, optimizer, epoch, args):
     args.loss_record.append(float(f'{losses.avg:.4e}'))
 
 
-def validate(target, net, criterion, args):
+def validate(target, net, criterion, Ht, z, args):
     batch_time = AverageMeter('Time', ':6.3f')
     losses = AverageMeter('Loss', ':.4e')
     progress = ProgressMeter(args.val_bc, [batch_time, losses], prefix='Test: ')
@@ -309,8 +322,9 @@ def validate(target, net, criterion, args):
         norms = 1.
         end = time.time()
         for i in range(args.val_bc):
-            data = Noise(L, args.batch_size, args.noise_t, args.noise_d, args.strength).to(args.device, non_blocking=True)  # (bz, count, size, size)
-            if args.norm: norms = data.norm(dim=(-2, -1), keepdim=True)  # (bz, 1, 1, 1)
+            noises = Noise(L, args.batch_size, args.noise_t, args.noise_d, args.strength)
+            data = wrapper(noises, Ht, z, args).to(args.device, non_blocking=True)  # (bz, count, size, size)
+            if args.norm: norms = data.norm(dim=(-2, -1), keepdim=True)             # (bz, 1, 1, 1)
 
             # compute loss
             loss = criterion(net(data) / norms, target / norms) / len(data) / args.count
@@ -358,10 +372,11 @@ if __name__ == '__main__':
         args.noise = (args.noise_t, args.noise_d, args.noise_s)
 
     args.fixed = args.fixed or not args.rev
+    args.data = (f"{args.data}_{L}_{'x' if args.noise_t else '+'}"
+                 f"{1 + args.strength[0] if args.noise_t else args.strength[0]}_RTD_"
+                 f"{'normal' if args.noise_d else 'uniform'}")
 
-    path = 'models{}/{}_{}_{}{}_RTD_{}'.format('R' if args.rev else '', args.data, L, 'x' if args.noise_t else '+',
-                                               1 + args.strength[0] if args.noise_t else args.strength[0],
-                                               'normal' if args.noise_d else 'uniform')
+    path = 'models{}/{}'.format('R' if args.rev else '', args.data)
     mymkdir(path)
     path = '{}/{}-layer'.format(path, args.num_layers)
     mymkdir(path)
