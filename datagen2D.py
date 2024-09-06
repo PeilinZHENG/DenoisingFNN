@@ -28,15 +28,35 @@ def Ham(kappa, L):
             ny = l2c(x, y + 1, L)
             n1 = l2c(x + 1, y + 1, L)
             n2 = l2c(x + 1, y - 1, L)
-            H[nx, n] = H[nx, n] + (-1) ** y
-            H[n, nx] = H[n, nx] + (-1) ** y
-            H[ny, n] = H[ny, n] + 1. + (-1) ** y * (1 - kappa)
-            H[n, ny] = H[n, ny] + 1. + (-1) ** y * (1 - kappa)
-            H[n1, n] = H[n1, n] + 1j * (-1) ** y * kappa / 2
-            H[n, n1] = H[n, n1] - 1j * (-1) ** y * kappa / 2
-            H[n2, n] = H[n2, n] - 1j * (-1) ** y * kappa / 2
-            H[n, n2] = H[n, n2] + 1j * (-1) ** y * kappa / 2
-    return H
+            H[nx, n] = (-1) ** y
+            H[n, nx] = (-1) ** y
+            H[ny, n] = 1. + (-1) ** y * (1 - kappa)
+            H[n, ny] = 1. + (-1) ** y * (1 - kappa)
+            H[n1, n] = 1j * (-1) ** y * kappa / 2
+            H[n, n1] = -1j * (-1) ** y * kappa / 2
+            H[n2, n] = -1j * (-1) ** y * kappa / 2
+            H[n, n2] = 1j * (-1) ** y * kappa / 2
+    return H   # (L ** 2, L ** 2)
+
+
+def Hams(kappa: torch.Tensor, L):   # kappa: (M,)
+    H = torch.zeros((len(kappa), L ** 2, L ** 2), dtype=torch.complex64)
+    for x in range(L):
+        for y in range(L):
+            n = l2c(x, y, L)
+            nx = l2c(x + 1, y, L)
+            ny = l2c(x, y + 1, L)
+            n1 = l2c(x + 1, y + 1, L)
+            n2 = l2c(x + 1, y - 1, L)
+            H[:, nx, n] = (-1) ** y
+            H[:, n, nx] = (-1) ** y
+            H[:, ny, n] = 1. + (-1) ** y * (1 - kappa)
+            H[:, n, ny] = 1. + (-1) ** y * (1 - kappa)
+            H[:, n1, n] = 1j * (-1) ** y * kappa / 2
+            H[:, n, n1] = -1j * (-1) ** y * kappa / 2
+            H[:, n2, n] = -1j * (-1) ** y * kappa / 2
+            H[:, n, n2] = 1j * (-1) ** y * kappa / 2
+    return H  # (M, 1, L ** 2, L ** 2)
 
 
 def Noise(L, amount, ntype: bool, ndist: bool, strength=(1., 0., 0.)):

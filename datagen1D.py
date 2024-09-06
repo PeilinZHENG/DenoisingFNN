@@ -19,9 +19,24 @@ def Ham(kappa, alpha, L):
         x2 = pbc(x + 2, L)
         H[x, x1] = V[n]
         H[x1, x] = V[n].conj()
-        H[x1, x2] = H[x1, x2] + 1.
-        H[x2, x1] = H[x2, x1] + 1.
+        H[x1, x2] = 1.
+        H[x2, x1] = 1.
     return H   # (L, L)
+
+
+def Hams(kappa: torch.Tensor, alpha, L):  # kappa: (M,)
+    N = L // 2
+    V = 2 * torch.cos(2 * torch.pi * kappa.unsqueeze(1) * alpha * torch.arange(N)).type(torch.complex64)  # (M, N)
+    H = torch.diag_embed(V.repeat_interleave(2, dim=1))  # (M, L, L)
+    for n in range(N):
+        x = 2 * n
+        x1 = pbc(x + 1, L)
+        x2 = pbc(x + 2, L)
+        H[:, x, x1] = V[:, n]
+        H[:, x1, x] = V[:, n].conj()
+        H[:, x1, x2] = 1.
+        H[:, x2, x1] = 1.
+    return H.unsqueeze(1)  # (M, 1, L, L)
 
 
 def Noise(L, amount, ntype: bool, ndist: bool, strength=(1., 0., 0.)):

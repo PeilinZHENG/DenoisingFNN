@@ -18,6 +18,8 @@ parser.add_argument('--data', type=str, metavar='DIR',
                     help='dataset name')
 parser.add_argument('--dim', type=int, metavar='N',
                     help='Hamiltonian dimension ')
+parser.add_argument('--M', type=int, default=1, metavar='N',
+                    help='number of target')
 parser.add_argument('-j', '--workers', default=32, type=int, metavar='N',
                     help='number of data loading workers (default: 32)')
 parser.add_argument('--epochs', default=101, type=int, metavar='N',
@@ -103,13 +105,13 @@ os.environ['NUMEXPR_NUM_THREADS'] = str(args.threads)
 torch.set_num_threads(args.threads)
 
 if args.dim == 1:
-    from datagen1D import Ham
+    from datagen1D import Hams
     L = args.input_size
-    Ht_para = (2, (math.sqrt(5) - 1) / 2)
+    Ht_para = (torch.tensor([2]), (math.sqrt(5) - 1) / 2)
 else:
-    from datagen2D import Ham
+    from datagen2D import Hams
     L = round(math.sqrt(args.input_size))
-    Ht_para = (0.75,)
+    Ht_para = (torch.linspace(0.55,1, args.M),)
 
 best_loss = 1e10
 
@@ -208,18 +210,18 @@ def main_worker(args):
     # compiled_model = torch.compile(model)
 
     # Data loading code
-    Ht = Ham(*Ht_para, L)[None, None, :, :]                    # (n, 1, size, size)
+    Ht = Hams(*Ht_para, L)                                    # (M, 1, size, size)
     if args.double: Ht = Ht.type(torch.complex128)
     torch.save(Ht, '{}/Ht.pt'.format(args.path))
     if args.rev:
         if args.fixed:
-            target = torch.zeros_like(Ht, device=args.device)  # (n, 1, size, size)
+            target = torch.zeros_like(Ht, device=args.device)  # (M, 1, size, size)
         else:
-            target = Ht.to(args.device)                        # (n, 1, size, size)
+            target = Ht.to(args.device)                        # (M, 1, size, size)
     elif args.retH:
-        target = Ht.to(args.device)                            # (n, 1, size, size)
+        target = Ht.to(args.device)                            # (M, 1, size, size)
     else:
-        target = H2G(Ht, z).to(args.device)                    # (n, count, size, size)
+        target = H2G(Ht, z).to(args.device)                    # (M, count, size, size)
 
     traindata = torch.load('datasets/{}/train/dataset.pt'.format(args.data))
     valdata = torch.load('datasets/{}/test/dataset.pt'.format(args.data))
@@ -274,11 +276,11 @@ def train(tra_ldr, target, net, criterion, optimizer, epoch, args):
     for i, data in enumerate(tra_ldr):
         if args.norm:
             data, norms = data
-            norms = norms.to(args.device, non_blocking=True)  # (bz, n, 1, 1, 1)
-        data = data.to(args.device, non_blocking=True)        # (bz, n, count, size, size)
+            norms = norms.to(args.device, non_blocking=True)  # (bz, M, 1, 1, 1)
+        data = data.to(args.device, non_blocking=True)        # (bz, M, count, size, size)
 
         # compute output
-        output = net(data)                                    # (bz, n, count, size, size)
+        output = net(data)                                    # (bz, M, count, size, size)
         # print(output[0])
         loss = criterion(output / norms, target / norms) / len(data) / n / args.count
 
@@ -316,8 +318,8 @@ def validate(val_ldr, target, net, criterion, args):
         for i, data in enumerate(val_ldr):
             if args.norm:
                 data, norms = data
-                norms = norms.to(args.device, non_blocking=True)  # (bz, n, 1, 1, 1)
-            data = data.to(args.device, non_blocking=True)        # (bz, n, count, size, size)
+                norms = norms.to(args.device, non_blocking=True)  # (bz, M, 1, 1, 1)
+            data = data.to(args.device, non_blocking=True)        # (bz, M, count, size, size)
 
             # compute loss
             loss = criterion(net(data) / norms, target / norms) / len(data) / n / args.count

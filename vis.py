@@ -39,12 +39,12 @@ def readdata(filename):
 def recover(path):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if dim == 1:
-        from datagen1D import Ham, Noise
-        Ht_para = (2, (math.sqrt(5) - 1) / 2)
+        from datagen1D import Ham, Hams, Noise
+        Ht = Hams(torch.tensor([2]), (math.sqrt(5) - 1) / 2, L).to(device)   # (M, 1, size, size)
         noises = Noise(L, amount, ntype, data.endswith('normal'), strength)  # (amount, 1, 1, size, size)
     else:
-        from datagen2D import Ham, Noise
-        Ht_para = (0.75,)
+        from datagen2D import Ham, Hams, Noise
+        Ht = Hams(torch.tensor([0.75]), L).to(device)                        # (M, 1, size, size)
         noises = Noise(L, amount, ntype, data.endswith('normal'), strength)  # (amount, 1, 1, size, size)
     noises = noises.to(device)                                               # (amount, 1, 1, size, size)
 
@@ -62,24 +62,23 @@ def recover(path):
     # criterion = ComplexMSELoss(reduction='sum').to(device)
 
     # data and target
-    Ht = Ham(*Ht_para, L)[None, None, :, :].to(device)  # (n, 1, size, size)
     if double: Ht = Ht.type(torch.complex128)
-    if ntype: noises = noises * Ht - Ht                 # (amount, n, 1, size, size)
-    Gt = H2G(Ht, model.z)                               # (n, count, size, size)
-    G0 = H2G(Ht + noises, model.z)                      # (amount, n, count, size, size)
+    if ntype: noises = noises * Ht - Ht                 # (amount, M, 1, size, size)
+    Gt = H2G(Ht, model.z)                               # (M, count, size, size)
+    G0 = H2G(Ht + noises, model.z)                      # (amount, M, count, size, size)
     print('NoiseH:', noises.norm(dim=(-2, -1)).mean(dim=(1, 2)).cpu().numpy())
     print('NoiseG:', (G0 - Gt).norm(dim=(-2, -1)).mean(dim=(1, 2)).cpu().numpy())
     with torch.no_grad():
         if rev:
             if fixed:
-                Hr = model(Ht + noises)                 # (amount, n, 1, size, size)
-                Gr = H2G(Hr, model.z)                   # (amount, n, count, size, size)
+                Hr = model(Ht + noises)                 # (amount, M, 1, size, size)
+                Gr = H2G(Hr, model.z)                   # (amount, M, count, size, size)
             else:
                 Hr = model(noises)                      # (amount, 1, 1, size, size)
                 Gr = H2G(Hr, model.z)                   # (amount, 1, count, size, size)
         else:
-            Hr = model(G0)                              # (amount, n, count, size, size)
-            Gr = H2G(Hr, model.z)                       # (amount, n, count, size, size)
+            Hr = model(G0)                              # (amount, M, count, size, size)
+            Gr = H2G(Hr, model.z)                       # (amount, M, count, size, size)
         errorH = (Hr - Ht).norm(dim=(-2, -1)).mean(dim=(1, 2)).cpu().numpy()
         errorG = (Gr - Gt).norm(dim=(-2, -1)).mean(dim=(1, 2)).cpu().numpy()
         print('ErrorH:', errorH)

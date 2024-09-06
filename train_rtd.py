@@ -22,6 +22,8 @@ parser.add_argument('--noise_d', action='store_true',
                     help='noise distribution')
 parser.add_argument('--dim', type=int, metavar='N',
                     help='Hamiltonian dimension ')
+parser.add_argument('--M', type=int, default=1, metavar='N',
+                    help='number of target')
 parser.add_argument('-j', '--workers', default=32, type=int, metavar='N',
                     help='number of data loading workers (default: 32)')
 parser.add_argument('--epochs', default=101, type=int, metavar='N',
@@ -111,13 +113,13 @@ os.environ['NUMEXPR_NUM_THREADS'] = str(args.threads)
 torch.set_num_threads(args.threads)
 
 if args.dim == 1:
-    from datagen1D import Ham, Noise
+    from datagen1D import Hams
     L = args.input_size
-    Ht_para = (2, (math.sqrt(5) - 1) / 2)
+    Ht_para = (torch.tensor([2]), (math.sqrt(5) - 1) / 2)
 else:
-    from datagen2D import Ham, Noise
+    from datagen2D import Hams
     L = round(math.sqrt(args.input_size))
-    Ht_para = (0.75,)
+    Ht_para = (torch.linspace(0.55, 1, args.M),)
 
 best_loss = 1e10
 
@@ -217,18 +219,18 @@ def main_worker(args):
     # # jit compile model
     # compiled_model = torch.compile(model)
 
-    Ht = Ham(*Ht_para, L)[None, None, :, :]                    # (n, 1, size, size)
+    Ht = Hams(*Ht_para, L)                                     # (M, 1, size, size)
     if args.double: Ht = Ht.type(torch.complex128)
     torch.save(Ht, '{}/Ht.pt'.format(args.path))
     if args.rev:
         if args.fixed:
-            target = torch.zeros_like(Ht, device=args.device)  # (n, 1, size, size)
+            target = torch.zeros_like(Ht, device=args.device)  # (M, 1, size, size)
         else:
-            target = Ht.to(args.device)                        # (n, 1, size, size)
+            target = Ht.to(args.device)                        # (M, 1, size, size)
     elif args.retH:
-        target = Ht.to(args.device)                            # (n, 1, size, size)
+        target = Ht.to(args.device)                            # (M, 1, size, size)
     else:
-        target = H2G(Ht, z).to(args.device)                    # (n, count, size, size)
+        target = H2G(Ht, z).to(args.device)                    # (M, count, size, size)
     z = torch.diag_embed(z[:, None].tile(1, Ht.shape[-1]))     # (count, size, size)
 
     for epoch in range(args.start_epoch, args.epochs):
@@ -263,24 +265,24 @@ def main_worker(args):
 def genData(Ht, z, args):
     '''
         noises: (bz, 1, 1, size, size)
-        Ht: (n, 1, size, size)
+        Ht: (M, 1, size, size)
         z: (count, size, size)
     '''
     norms = 1.
     noises = Noise(L, args.batch_size, args.noise_t, args.noise_d, args.strength)  # (bz, 1, 1, size, size)
     if args.rev:
         if args.noise_t:
-            noises = noises * Ht - Ht  # (bz, n, 1, size, size)
+            noises = noises * Ht - Ht  # (bz, M, 1, size, size)
         data = noises.to(args.device, non_blocking=True)  # (bz, n (1), 1, size, size)
         if args.norm:
             norms = data.norm(dim=(-2, -1), keepdim=True)  # (bz, n (1), 1, 1, 1)
     elif args.noise_t:
-        H = noises * Ht  # (bz, n, 1, size, size)
-        data = (z - H).inverse().to(args.device, non_blocking=True)  # (bz, n, count, size, size)
+        H = noises * Ht  # (bz, M, 1, size, size)
+        data = (z - H).inverse().to(args.device, non_blocking=True)  # (bz, M, count, size, size)
         if args.norm:
-            norms = (H - Ht).norm(dim=(-2, -1), keepdim=True).to(args.device, non_blocking=True)  # (bz, n, 1, 1, 1)
+            norms = (H - Ht).norm(dim=(-2, -1), keepdim=True).to(args.device, non_blocking=True)  # (bz, M, 1, 1, 1)
     else:
-        data = (z - noises - Ht).inverse().to(args.device, non_blocking=True)  # (bz, n, count, size, size)
+        data = (z - noises - Ht).inverse().to(args.device, non_blocking=True)  # (bz, M, count, size, size)
         if args.norm:
             norms = noises.norm(dim=(-2, -1), keepdim=True).to(args.device, non_blocking=True)  # (bz, 1, 1, 1, 1)
     return data, norms
@@ -299,7 +301,7 @@ def train(target, net, criterion, optimizer, epoch, Ht, z, args):
         data, norms = genData(Ht, z, args)
 
         # compute output
-        output = net(data)     # (bz, n, count, size, size)
+        output = net(data)     # (bz, M, count, size, size)
         # print(output[0])
         loss = criterion(output / norms, target / norms) / args.batch_size / n / args.count
 

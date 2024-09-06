@@ -1,15 +1,16 @@
 ## Parameters of GPU
-gpu=3
+gpu=5
 threads=8
 
 # Parameters of Hamiltonian
-noise_s=0.005
-L=100
-dim=1
-data=quasi_${L}_x1.05_normal
+noise_s=0.0
+L=10
+dim=2
+M=10
+data=Chern_${L}_x1.05_normal
 
 # Parameters of FNN
-NetID=003+
+NetID=m0+
 z_imag=1e-3
 count=51
 num_layers=2
@@ -27,7 +28,7 @@ drop=0
 disor=0
 
 opt=Adam
-lr=1e-4
+lr=1e-3
 wd=0
 betas=0.9,0.999
 sch=StepLR
@@ -53,11 +54,11 @@ conda activate pytorch2
 
 
 python train.py \
-  -t $threads -j $workers -b $batchsize -p $print_freq -s $save_freq --epochs $epochs --gpu $gpu --seed $seed \
+  -t $threads -j $workers -b $batchsize -p $print_freq -s $save_freq --epochs $epochs --gpu $gpu --seed $seed --M $M \
   --z_imag $z_imag --count $count --num_layers $num_layers --input_size $input_size --hidden_size $hidden_size \
   --NetID $NetID --restr $restr --diago $diago --init_bound $bound --drop $drop --disor $disor --noise_s $noise_s \
   --dim $dim --data $data --opt $opt --lr $lr --wd $wd --betas $betas --sch $sch --gamma $gamma --ss $ss --noise_t \
-  --retH --double
+  --retH
 
 
 

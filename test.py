@@ -10,8 +10,8 @@ os.environ['CUDA_VISIBLE_DEVICES'] = '0'
 os.environ['CUDA_LAUNCH_BLOCKING'] = '1'
 torch.manual_seed(1)
 
-L = 100
-data = f'quasi_{L}_x1.05_normal'
+L = 10
+data = f'Chern_{L}_+0.05_normal'
 num_layers = 2
 NetID = '0+'
 rev = False
@@ -27,12 +27,12 @@ dim = 2 if data.startswith('Chern') else 1
 def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if dim == 1:
-        from datagen1D import Ham, Noise
-        Ht_para = (2, (math.sqrt(5) - 1) / 2)
+        from datagen1D import Ham, Hams, Noise
+        Ht = Hams(torch.tensor([2]), (math.sqrt(5) - 1) / 2, L).to(device)   # (M, 1, size, size)
         noises = Noise(L, amount, ntype, data.endswith('normal'), strength)  # (amount, 1, 1, size, size)
     else:
-        from datagen2D import Ham, Noise
-        Ht_para = (0.75,)
+        from datagen2D import Ham, Hams, Noise
+        Ht = Hams(torch.tensor([0.75]), L).to(device)                        # (M, 1, size, size)
         noises = Noise(L, amount, ntype, data.endswith('normal'), strength)  # (amount, 1, 1, size, size)
     noises = noises.to(device)                                               # (amount, 1, 1, size, size)
 
@@ -51,18 +51,17 @@ def main():
     print(model)
 
     # data and target
-    Ht = Ham(*Ht_para, L)[None, None, :, :].to(device)  # (n, 1, size, size)
     if double: Ht = Ht.type(torch.complex128)
-    if ntype: noises = noises * Ht - Ht                 # (amount, n, 1, size, size)
-    Gt = H2G(Ht, model.z)                               # (n, count, size, size)
-    Hr = Ht + noises                                    # (amount, n, 1, size, size)
-    Gr = H2G(Hr, model.z)                               # (amount, n, count, size, size)
+    if ntype: noises = noises * Ht - Ht                 # (amount, M, 1, size, size)
+    Gt = H2G(Ht, model.z)                               # (M, count, size, size)
+    Hr = Ht + noises                                    # (amount, M, 1, size, size)
+    Gr = H2G(Hr, model.z)                               # (amount, M, count, size, size)
     print('NoiseH:', noises.norm(dim=(-2, -1)).mean(dim=(1, 2)).cpu().numpy())
     print('NoiseG:', (Gr - Gt).norm(dim=(-2, -1)).mean(dim=(1, 2)).cpu().numpy())
     with torch.no_grad():
         for i in range(p):
-            Hr = model(Gr)                              # (amount, n, count, size, size)
-            Gr = H2G(Hr, model.z)                       # (amount, n, count, size, size)
+            Hr = model(Gr)                              # (amount, M, count, size, size)
+            Gr = H2G(Hr, model.z)                       # (amount, M, count, size, size)
             errorH = (Hr - Ht).norm(dim=(-2, -1)).mean(dim=(1, 2)).cpu().numpy()
             errorG = (Gr - Gt).norm(dim=(-2, -1)).mean(dim=(1, 2)).cpu().numpy()
             print(f'{i + 1}\tErrorH:\t{errorH}')

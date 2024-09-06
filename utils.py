@@ -98,7 +98,7 @@ def singleScheduler(sch, optimizer, base_lr=1e-3, max_lr=1., gamma=1., factor=0.
 class LoadData(Dataset):
     def __init__(self, dataload, Ht, ntype, z, rev=False, norm=False):
         self.dataload = dataload
-        self.Ht = Ht                                                # (n, 1, size, size)
+        self.Ht = Ht                                                # (M, 1, size, size)
         self.ntype = ntype
         self.z = torch.diag_embed(z[:, None].tile(1, Ht.shape[-1])) # (count, size, size)
         self.rev = rev
@@ -107,18 +107,18 @@ class LoadData(Dataset):
     def __getitem__(self, index):
         x = self.dataload[index]                      # (1, 1, size, size)
         if self.rev:
-            if self.ntype: x = x * self.Ht - self.Ht  # (n, 1, size, size)
+            if self.ntype: x = x * self.Ht - self.Ht  # (M, 1, size, size)
             return (x, x.norm(dim=(-2, -1), keepdim=True)) if self.norm else x
         elif self.ntype:
-            x = x * self.Ht                           # (n, 1, size, size)
+            x = x * self.Ht                           # (M, 1, size, size)
             if self.norm:
                 return (self.z - x).inverse(), (x - self.Ht).norm(dim=(-2, -1), keepdim=True)
             else:
-                return (self.z - x).inverse()         # (n, count, size, size)
+                return (self.z - x).inverse()         # (M, count, size, size)
         elif self.norm:
             return (self.z - x - self.Ht).inverse(), x.norm(dim=(-2, -1), keepdim=True)
         else:
-            return (self.z - x - self.Ht).inverse()   # (n, count, size, size)
+            return (self.z - x - self.Ht).inverse()   # (M, count, size, size)
 
     def __len__(self):
         return self.dataload.shape[0]
@@ -337,7 +337,7 @@ def adjust_learning_rate(optimizer, init_lr, epoch, args):
 
 
 def H2G(H, z):
-    return torch.linalg.inv(torch.diag_embed(z[:, None].tile(1, H.shape[-1])) - H)  # (n, count, size, size)
+    return torch.linalg.inv(torch.diag_embed(z[:, None].tile(1, H.shape[-1])) - H)  # (M, count, size, size)
 
 
 def sample(size: tuple, ntype: bool, ndist: bool, strength: Union[float, torch.Tensor], dtype=torch.float32, device='cpu'):
