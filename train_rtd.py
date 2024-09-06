@@ -260,21 +260,30 @@ def main_worker(args):
             }, False, '{}/checkpoint_{:04d}.pth.tar'.format(args.path, epoch), args)
 
 
-def wrapper(noises, Ht, z, args):
+def genData(Ht, z, args):
     '''
         noises: (bz, 1, 1, size, size)
         Ht: (n, 1, size, size)
         z: (count, size, size)
     '''
+    norms = 1.
+    noises = Noise(L, args.batch_size, args.noise_t, args.noise_d, args.strength)  # (bz, 1, 1, size, size)
     if args.rev:
         if args.noise_t:
-            return noises * Ht - Ht         # (bz, n, 1, size, size)
-        else:
-            return noises                   # (bz, 1, 1, size, size)
+            noises = noises * Ht - Ht  # (bz, n, 1, size, size)
+        data = noises.to(args.device, non_blocking=True)  # (bz, n (1), 1, size, size)
+        if args.norm:
+            norms = data.norm(dim=(-2, -1), keepdim=True)  # (bz, n (1), 1, 1, 1)
     elif args.noise_t:
-        return (z - noises * Ht).inverse()  # (bz, n, count, size, size)
+        H = noises * Ht  # (bz, n, 1, size, size)
+        data = (z - H).inverse().to(args.device, non_blocking=True)  # (bz, n, count, size, size)
+        if args.norm:
+            norms = (H - Ht).norm(dim=(-2, -1), keepdim=True).to(args.device, non_blocking=True)  # (bz, n, 1, 1, 1)
     else:
-        return (z - noises - Ht).inverse()  # (bz, n, count, size, size)
+        data = (z - noises - Ht).inverse().to(args.device, non_blocking=True)  # (bz, n, count, size, size)
+        if args.norm:
+            norms = noises.norm(dim=(-2, -1), keepdim=True).to(args.device, non_blocking=True)  # (bz, 1, 1, 1, 1)
+    return data, norms
 
 
 def train(target, net, criterion, optimizer, epoch, Ht, z, args):
@@ -285,15 +294,12 @@ def train(target, net, criterion, optimizer, epoch, Ht, z, args):
 
     # switch to train mode
     net.train()
-    norms = 1.
     end = time.time()
     for i in range(args.train_bc):
-        noises = Noise(L, args.batch_size, args.noise_t, args.noise_d, args.strength)  # (bz, 1, 1, size, size)
-        data = wrapper(noises, Ht, z, args).to(args.device, non_blocking=True)         # (bz, n, count, size, size)
-        # if args.norm: norms = data.norm(dim=(-2, -1), keepdim=True)             # (bz, 1, 1, 1)
+        data, norms = genData(Ht, z, args)
 
         # compute output
-        output = net(data)
+        output = net(data)     # (bz, n, count, size, size)
         # print(output[0])
         loss = criterion(output / norms, target / norms) / args.batch_size / n / args.count
 
@@ -326,12 +332,9 @@ def validate(target, net, criterion, Ht, z, args):
     net.eval()
 
     with torch.no_grad():
-        norms = 1.
         end = time.time()
         for i in range(args.val_bc):
-            noises = Noise(L, args.batch_size, args.noise_t, args.noise_d, args.strength)  # (bz, 1, 1, size, size)
-            data = wrapper(noises, Ht, z, args).to(args.device, non_blocking=True)         # (bz, n, count, size, size)
-            # if args.norm: norms = data.norm(dim=(-2, -1), keepdim=True)             # (bz, 1, 1, 1)
+            data, norms = genData(Ht, z, args)
 
             # compute loss
             loss = criterion(net(data) / norms, target / norms) / args.batch_size / n / args.count

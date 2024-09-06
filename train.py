@@ -272,11 +272,13 @@ def train(tra_ldr, target, net, criterion, optimizer, epoch, args):
     norms = 1.
     end = time.time()
     for i, data in enumerate(tra_ldr):
-        data = data.to(args.device, non_blocking=True)                # (bz, n, count, size, size)
-        # if args.norm: norms = data.norm(dim=(-2, -1), keepdim=True)   # (bz, 1, 1, 1)
+        if args.norm:
+            data, norms = data
+            norms = norms.to(args.device, non_blocking=True)  # (bz, n, 1, 1, 1)
+        data = data.to(args.device, non_blocking=True)        # (bz, n, count, size, size)
 
         # compute output
-        output = net(data)
+        output = net(data)                                    # (bz, n, count, size, size)
         # print(output[0])
         loss = criterion(output / norms, target / norms) / len(data) / n / args.count
 
@@ -312,8 +314,10 @@ def validate(val_ldr, target, net, criterion, args):
         norms = 1.
         end = time.time()
         for i, data in enumerate(val_ldr):
-            data = data.to(args.device, non_blocking=True)               # (bz, n, count, size, size)
-            # if args.norm: norms = data.norm(dim=(-2, -1), keepdim=True)  # (bz, 1, 1, 1)
+            if args.norm:
+                data, norms = data
+                norms = norms.to(args.device, non_blocking=True)  # (bz, n, 1, 1, 1)
+            data = data.to(args.device, non_blocking=True)        # (bz, n, count, size, size)
 
             # compute loss
             loss = criterion(net(data) / norms, target / norms) / len(data) / n / args.count

@@ -96,24 +96,29 @@ def singleScheduler(sch, optimizer, base_lr=1e-3, max_lr=1., gamma=1., factor=0.
 
 
 class LoadData(Dataset):
-    def __init__(self, dataload, Ht, ntype, z, rev=False):
+    def __init__(self, dataload, Ht, ntype, z, rev=False, norm=False):
         self.dataload = dataload
         self.Ht = Ht                                                # (n, 1, size, size)
         self.ntype = ntype
         self.z = torch.diag_embed(z[:, None].tile(1, Ht.shape[-1])) # (count, size, size)
         self.rev = rev
+        self.norm = norm
 
     def __getitem__(self, index):
-        x = self.dataload[index]                     # (1, 1, size, size)
+        x = self.dataload[index]                      # (1, 1, size, size)
         if self.rev:
-            if self.ntype:
-                return x * self.Ht - self.Ht         # (n, 1, size, size)
-            else:
-                return x                             # (1, 1, size, size)
+            if self.ntype: x = x * self.Ht - self.Ht  # (n, 1, size, size)
+            return (x, x.norm(dim=(-2, -1), keepdim=True)) if self.norm else x
         elif self.ntype:
-            return (self.z - x * self.Ht).inverse()  # (n, count, size, size)
+            x = x * self.Ht                           # (n, 1, size, size)
+            if self.norm:
+                return (self.z - x).inverse(), (x - self.Ht).norm(dim=(-2, -1), keepdim=True)
+            else:
+                return (self.z - x).inverse()         # (n, count, size, size)
+        elif self.norm:
+            return (self.z - x - self.Ht).inverse(), x.norm(dim=(-2, -1), keepdim=True)
         else:
-            return (self.z - x - self.Ht).inverse()  # (n, count, size, size)
+            return (self.z - x - self.Ht).inverse()   # (n, count, size, size)
 
     def __len__(self):
         return self.dataload.shape[0]
