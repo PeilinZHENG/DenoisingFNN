@@ -56,7 +56,7 @@ def Hams(kappa: torch.Tensor, L):   # kappa: (M,)
             H[:, n, n1] = -1j * (-1) ** y * kappa / 2
             H[:, n2, n] = -1j * (-1) ** y * kappa / 2
             H[:, n, n2] = 1j * (-1) ** y * kappa / 2
-    return H  # (M, 1, L ** 2, L ** 2)
+    return H.unsqueeze(1)  # (M, 1, L ** 2, L ** 2)
 
 
 def Noise(L, amount, ntype: bool, ndist: bool, strength=(1., 0., 0.)):
