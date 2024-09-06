@@ -217,19 +217,19 @@ def main_worker(args):
     # # jit compile model
     # compiled_model = torch.compile(model)
 
-    Ht = Ham(*Ht_para, L)
+    Ht = Ham(*Ht_para, L)[None, None, :, :]                    # (n, 1, size, size)
     if args.double: Ht = Ht.type(torch.complex128)
     torch.save(Ht, '{}/Ht.pt'.format(args.path))
     if args.rev:
         if args.fixed:
-            target = torch.zeros_like(Ht, device=args.device)  # (size, size)
+            target = torch.zeros_like(Ht, device=args.device)  # (n, 1, size, size)
         else:
-            target = Ht.to(args.device)                        # (size, size)
+            target = Ht.to(args.device)                        # (n, 1, size, size)
     elif args.retH:
-        target = Ht.to(args.device)                            # (size, size)
+        target = Ht.to(args.device)                            # (n, 1, size, size)
     else:
-        target = H2G(Ht, z).to(args.device)                    # (count, size, size)
-    z = torch.diag_embed(z[:, None].tile(1, Ht.shape[-1]))  # (count, size, size)
+        target = H2G(Ht, z).to(args.device)                    # (n, count, size, size)
+    z = torch.diag_embed(z[:, None].tile(1, Ht.shape[-1]))     # (count, size, size)
 
     for epoch in range(args.start_epoch, args.epochs):
         # train for one epoch
@@ -261,35 +261,41 @@ def main_worker(args):
 
 
 def wrapper(noises, Ht, z, args):
+    '''
+        noises: (bz, 1, 1, size, size)
+        Ht: (n, 1, size, size)
+        z: (count, size, size)
+    '''
     if args.rev:
         if args.noise_t:
-            return noises * Ht - Ht         # (1, size, size)
+            return noises * Ht - Ht         # (bz, n, 1, size, size)
         else:
-            return noises                   # (1, size, size)
+            return noises                   # (bz, 1, 1, size, size)
     elif args.noise_t:
-        return (z - noises * Ht).inverse()  # (count, size, size)
+        return (z - noises * Ht).inverse()  # (bz, n, count, size, size)
     else:
-        return (z - noises - Ht).inverse()  # (count, size, size)
+        return (z - noises - Ht).inverse()  # (bz, n, count, size, size)
 
 
 def train(target, net, criterion, optimizer, epoch, Ht, z, args):
     batch_time = AverageMeter('Time', ':6.3f')
     losses = AverageMeter('Loss', ':.4e')
     progress = ProgressMeter(args.train_bc, [batch_time, losses], prefix="Epoch: [{}]".format(epoch))
+    n = len(target)
 
     # switch to train mode
     net.train()
     norms = 1.
     end = time.time()
     for i in range(args.train_bc):
-        noises = Noise(L, args.batch_size, args.noise_t, args.noise_d, args.strength)
-        data = wrapper(noises, Ht, z, args).to(args.device, non_blocking=True)  # (bz, count, size, size)
-        if args.norm: norms = data.norm(dim=(-2, -1), keepdim=True)             # (bz, 1, 1, 1)
+        noises = Noise(L, args.batch_size, args.noise_t, args.noise_d, args.strength)  # (bz, 1, 1, size, size)
+        data = wrapper(noises, Ht, z, args).to(args.device, non_blocking=True)         # (bz, n, count, size, size)
+        # if args.norm: norms = data.norm(dim=(-2, -1), keepdim=True)             # (bz, 1, 1, 1)
 
         # compute output
         output = net(data)
         # print(output[0])
-        loss = criterion(output / norms, target / norms) / len(data) / args.count
+        loss = criterion(output / norms, target / norms) / args.batch_size / n / args.count
 
         # measure accuracy and record loss
         losses.update(loss.item(), data.shape[0])
@@ -314,6 +320,7 @@ def validate(target, net, criterion, Ht, z, args):
     batch_time = AverageMeter('Time', ':6.3f')
     losses = AverageMeter('Loss', ':.4e')
     progress = ProgressMeter(args.val_bc, [batch_time, losses], prefix='Test: ')
+    n = len(target)
 
     # switch to evaluate mode
     net.eval()
@@ -322,12 +329,12 @@ def validate(target, net, criterion, Ht, z, args):
         norms = 1.
         end = time.time()
         for i in range(args.val_bc):
-            noises = Noise(L, args.batch_size, args.noise_t, args.noise_d, args.strength)
-            data = wrapper(noises, Ht, z, args).to(args.device, non_blocking=True)  # (bz, count, size, size)
-            if args.norm: norms = data.norm(dim=(-2, -1), keepdim=True)             # (bz, 1, 1, 1)
+            noises = Noise(L, args.batch_size, args.noise_t, args.noise_d, args.strength)  # (bz, 1, 1, size, size)
+            data = wrapper(noises, Ht, z, args).to(args.device, non_blocking=True)         # (bz, n, count, size, size)
+            # if args.norm: norms = data.norm(dim=(-2, -1), keepdim=True)             # (bz, 1, 1, 1)
 
             # compute loss
-            loss = criterion(net(data) / norms, target / norms) / len(data) / args.count
+            loss = criterion(net(data) / norms, target / norms) / args.batch_size / n / args.count
 
             # measure accuracy and record loss
             losses.update(loss.item(), data.shape[0])

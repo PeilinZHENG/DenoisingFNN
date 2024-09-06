@@ -29,12 +29,12 @@ def main():
     if dim == 1:
         from datagen1D import Ham, Noise
         Ht_para = (2, (math.sqrt(5) - 1) / 2)
-        noises = Noise(L, amount, ntype, data.endswith('normal'), strength)
+        noises = Noise(L, amount, ntype, data.endswith('normal'), strength)  # (amount, 1, 1, size, size)
     else:
         from datagen2D import Ham, Noise
         Ht_para = (0.75,)
-        noises = Noise(L, amount, ntype, data.endswith('normal'), strength)
-    noises = noises.to(device)    # (amount, 1, size, size)
+        noises = Noise(L, amount, ntype, data.endswith('normal'), strength)  # (amount, 1, 1, size, size)
+    noises = noises.to(device)                                               # (amount, 1, 1, size, size)
 
     if rev:
         model = RFNN(torch.zeros(count, dtype=torch.complex128 if double else torch.complex64), num_layers, input_size,
@@ -51,25 +51,25 @@ def main():
     print(model)
 
     # data and target
-    Ht = Ham(*Ht_para, L).to(device)  # (size, size)
+    Ht = Ham(*Ht_para, L)[None, None, :, :].to(device)  # (n, 1, size, size)
     if double: Ht = Ht.type(torch.complex128)
-    if ntype: noises = noises * Ht - Ht
-    Gt = H2G(Ht, model.z)             # (count, size, size)
-    Hr = Ht + noises                  # (amount, 1, size, size)
-    Gr = H2G(Hr, model.z)             # (amount, count, size, size)
-    print('NoiseH:', noises.flatten(start_dim=2).norm(dim=2).mean(dim=1).cpu().numpy())
-    print('NoiseG:', (Gr - Gt).flatten(start_dim=2).norm(dim=2).mean(dim=1).cpu().numpy())
+    if ntype: noises = noises * Ht - Ht                 # (amount, n, 1, size, size)
+    Gt = H2G(Ht, model.z)                               # (n, count, size, size)
+    Hr = Ht + noises                                    # (amount, n, 1, size, size)
+    Gr = H2G(Hr, model.z)                               # (amount, n, count, size, size)
+    print('NoiseH:', noises.norm(dim=(-2, -1)).mean(dim=(1, 2)).cpu().numpy())
+    print('NoiseG:', (Gr - Gt).norm(dim=(-2, -1)).mean(dim=(1, 2)).cpu().numpy())
     with torch.no_grad():
         for i in range(p):
-            Hr = model(Gr)
-            Gr = H2G(Hr, model.z)
-            errorH = (Hr - Ht).flatten(start_dim=2).norm(dim=2).mean(dim=1).cpu().numpy()
-            errorG = (Gr - Gt).flatten(start_dim=2).norm(dim=2).mean(dim=1).cpu().numpy()
+            Hr = model(Gr)                              # (amount, n, count, size, size)
+            Gr = H2G(Hr, model.z)                       # (amount, n, count, size, size)
+            errorH = (Hr - Ht).norm(dim=(-2, -1)).mean(dim=(1, 2)).cpu().numpy()
+            errorG = (Gr - Gt).norm(dim=(-2, -1)).mean(dim=(1, 2)).cpu().numpy()
             print(f'{i + 1}\tErrorH:\t{errorH}')
             print(f'{i + 1}\tErrorG:\t{errorG}')
         H = model.layers[-1].h_bias()
         T = model.layers[-1].t_weight()
-        print(f'Last Layer:\tdH={(H - Ht).flatten().norm().cpu().numpy()}\tT={T.flatten().norm().cpu().numpy()}')
+        print(f'Last Layer:\tdH={(H - Ht).squeeze(1).norm(dim=(-2, -1)).cpu().numpy()}\tT={T.flatten().norm().item()}')
 
 
 

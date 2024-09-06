@@ -98,22 +98,22 @@ def singleScheduler(sch, optimizer, base_lr=1e-3, max_lr=1., gamma=1., factor=0.
 class LoadData(Dataset):
     def __init__(self, dataload, Ht, ntype, z, rev=False):
         self.dataload = dataload
-        self.Ht = Ht
+        self.Ht = Ht                                                # (n, 1, size, size)
         self.ntype = ntype
         self.z = torch.diag_embed(z[:, None].tile(1, Ht.shape[-1])) # (count, size, size)
         self.rev = rev
 
     def __getitem__(self, index):
-        x = self.dataload[index]  # (1, size, size)
+        x = self.dataload[index]                     # (1, 1, size, size)
         if self.rev:
             if self.ntype:
-                return x * self.Ht - self.Ht         # (1, size, size)
+                return x * self.Ht - self.Ht         # (n, 1, size, size)
             else:
-                return x                             # (1, size, size)
+                return x                             # (1, 1, size, size)
         elif self.ntype:
-            return (self.z - x * self.Ht).inverse()  # (count, size, size)
+            return (self.z - x * self.Ht).inverse()  # (n, count, size, size)
         else:
-            return (self.z - x - self.Ht).inverse()  # (count, size, size)
+            return (self.z - x - self.Ht).inverse()  # (n, count, size, size)
 
     def __len__(self):
         return self.dataload.shape[0]
@@ -332,7 +332,7 @@ def adjust_learning_rate(optimizer, init_lr, epoch, args):
 
 
 def H2G(H, z):
-    return torch.linalg.inv(torch.diag_embed(z[:, None].tile(1, H.shape[-1])) - H)  # (count, size, size)
+    return torch.linalg.inv(torch.diag_embed(z[:, None].tile(1, H.shape[-1])) - H)  # (n, count, size, size)
 
 
 def sample(size: tuple, ntype: bool, ndist: bool, strength: Union[float, torch.Tensor], dtype=torch.float32, device='cpu'):

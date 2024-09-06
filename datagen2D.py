@@ -59,7 +59,7 @@ def Noise(L, amount, ntype: bool, ndist: bool, strength=(1., 0., 0.)):
             H[:, n2, n] = disorder[3]
             H[:, n, n2] = disorder[3].conj()
     # norm = torch.sqrt(torch.mean(torch.abs(H) ** 2, dim=(1, 2)))  # (amount,)
-    return H.unsqueeze(1)   # (amount, 1, L ** 2, L ** 2)
+    return H[:, None, None, :, :]   # (amount, 1, 1, L ** 2, L ** 2)
 
 
 def nnn_mask(L):
@@ -113,7 +113,7 @@ if __name__ == '__main__':
 
     t = time.time()
 
-    Hs = Noise(L, amount, noise_type, noise_dist, strength)
+    Hs = Noise(L, amount, noise_type, noise_dist, strength)   # (amount, 1, 1, L ** 2, L ** 2)
 
     # Hs, norms = [], []
     # mp.set_start_method('fork', force=True)
@@ -134,6 +134,6 @@ if __name__ == '__main__':
     f.close()
 
     # save
-    torch.save(Hs, '{}/dataset.pt'.format(path))  # (amount, 1, L ** 2, L ** 2)
+    torch.save(Hs, '{}/dataset.pt'.format(path))  # (amount, 1, 1, L ** 2, L ** 2)
     # torch.save(norms, '{}/norms.pt'.format(path))  # (amount,)
 
