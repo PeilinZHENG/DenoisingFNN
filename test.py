@@ -10,10 +10,10 @@ os.environ['CUDA_VISIBLE_DEVICES'] = '0'
 os.environ['CUDA_LAUNCH_BLOCKING'] = '1'
 torch.manual_seed(1)
 
-L = 10
-data = f'Chern_{L}_+0.05_normal'
+L = 100
+data = f'quasi_{L}_x1.05_normal'
 num_layers = 2
-NetID = '00+'
+NetID = '0+'
 rev = False
 amount = 5
 ntype = True  # True: times (x), False: add (+)
