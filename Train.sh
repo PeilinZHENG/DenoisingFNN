@@ -38,7 +38,7 @@ seed=0
 
 epochs=501
 workers=8
-batchsize=256
+batchsize=64
 print_freq=10
 save_freq=50
 
