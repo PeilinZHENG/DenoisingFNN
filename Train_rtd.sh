@@ -1,20 +1,21 @@
 ## Parameters of GPU
-gpu=5
+gpu=2
 threads=8
 
 # Parameters of Hamiltonian
 noise_s=0
-L=100
-dim=1
-data=quasi
-strength=0.05,0.05,0.
+L=10
+dim=2
+data=Chern
+M=10
+strength=0.01,0.01,0.002
 
 # Parameters of FNN
-NetID=0+
+NetID=m0+
 z_imag=1e-3
 count=51
-num_layers=2
-hidden_size=64
+num_layers=6
+hidden_size=64,32,16,32,64
 if [ $dim == 1 ]
 then
   input_size=$L
@@ -28,7 +29,7 @@ drop=0
 disor=0
 
 opt=Adam
-lr=1e-4
+lr=1e-3
 wd=0
 betas=0.9,0.999
 sch=StepLR
@@ -38,9 +39,9 @@ seed=0
 
 epochs=501
 workers=8
-batchsize=256
-train_bc=79
-val_bc=8
+batchsize=32
+train_bc=101
+val_bc=11
 print_freq=10
 save_freq=50
 
@@ -60,7 +61,7 @@ python train_rtd.py \
   --z_imag $z_imag --count $count --num_layers $num_layers --input_size $input_size --hidden_size $hidden_size \
   --NetID $NetID --restr $restr --diago $diago --init_bound $bound --drop $drop --disor $disor --noise_s $noise_s \
   --dim $dim --data $data --opt $opt --lr $lr --wd $wd --betas $betas --sch $sch --gamma $gamma --ss $ss --noise_t \
-  --strength $strength --train_bc $train_bc --val_bc $val_bc --noise_d --retH --double
+  --strength $strength --train_bc $train_bc --val_bc $val_bc --noise_d --retH
 
 
 
