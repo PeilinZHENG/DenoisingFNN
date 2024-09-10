@@ -11,7 +11,7 @@ M=10
 strength=0.01,0.01,0.002
 
 # Parameters of FNN
-NetID=m0+
+NetID=m1+
 z_imag=1e-3
 count=51
 num_layers=6
@@ -24,7 +24,7 @@ else
 fi
 restr=False       # False: fc, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
 diago=False       # True, False, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
-bound=0.1         # initial bound
+bound=1.         # initial bound
 drop=0
 disor=0
 
