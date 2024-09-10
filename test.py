@@ -11,14 +11,14 @@ os.environ['CUDA_LAUNCH_BLOCKING'] = '1'
 torch.manual_seed(1)
 
 L = 10
-data = f'Chern_{L}_x1.05_normal'
-num_layers = 2
+data = f'Chern_{L}_x1.01_RTD_normal'
+num_layers = 6
 NetID = 'm0+'
 rev = False
 amount = 5
 ntype = True  # True: times (x), False: add (+)
 noise_s = 0.00
-strength = (0.05, 0.05, 0.0)
+strength = (0.01, 0.01, 0.002)
 p = 5
 
 dim = 2 if data.startswith('Chern') else 1
@@ -32,7 +32,7 @@ def main():
         noises = Noise(L, amount, ntype, data.endswith('normal'), strength)  # (amount, 1, 1, size, size)
     else:
         from datagen2D import Ham, Hams, Noise
-        Ht = Hams(torch.tensor([1.]), L).to(device)                        # (M, 1, size, size)
+        Ht = Hams(torch.tensor([0.85]), L).to(device)                        # (M, 1, size, size)
         noises = Noise(L, amount, ntype, data.endswith('normal'), strength)  # (amount, 1, 1, size, size)
     noises = noises.to(device)                                               # (amount, 1, 1, size, size)
 
