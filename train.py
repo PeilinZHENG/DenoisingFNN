@@ -107,11 +107,11 @@ os.environ['NUMEXPR_NUM_THREADS'] = str(args.threads)
 torch.set_num_threads(args.threads)
 
 if args.dim == 1:
-    from datagen1D import Hams
+    from datagen1D import Ham, Hams
     L = args.input_size
-    Ht_para = (torch.tensor([2]), (math.sqrt(5) - 1) / 2)
+    Ht_para = (2, (math.sqrt(5) - 1) / 2)
 else:
-    from datagen2D import Hams
+    from datagen2D import Ham, Hams
     L = round(math.sqrt(args.input_size))
     Ht_para = (torch.linspace(0.55,1, args.M),)
 
@@ -212,7 +212,7 @@ def main_worker(args):
     # compiled_model = torch.compile(model)
 
     # Data loading code
-    Ht = Hams(*Ht_para, L)                                    # (M, 1, size, size)
+    Ht = Ham(*Ht_para, L)                                    # (M, 1, size, size)
     if args.double: Ht = Ht.type(torch.complex128)
     torch.save(Ht, '{}/Ht.pt'.format(args.path))
     if args.rev:

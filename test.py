@@ -38,10 +38,10 @@ def main():
 
     if rev:
         model = RFNN(torch.zeros(count, dtype=torch.complex128 if double else torch.complex64), num_layers, input_size,
-                     hidden_size, True, diago, restr, real, noise, double=double, fixed=fixed)
+                     hidden_size, bias, True, diago, restr, real, noise, double=double, fixed=fixed)
     else:
         model = FNN(torch.zeros(count, dtype=torch.complex128 if double else torch.complex64), num_layers, input_size,
-                    hidden_size, True, diago, restr, real, noise, double=double, retH=True)
+                    hidden_size, bias, True, diago, restr, real, noise, double=double, retH=True)
 
     checkpoint = torch.load(f'{path}/model_best.pth.tar', map_location="cpu")
     model.load_state_dict(checkpoint['state_dict'], strict=True)
@@ -80,6 +80,7 @@ if __name__ == '__main__':
 
     count, input_size, hidden_size, bias, diago, restr, real, double, fixed, noise = readinfo(info_path)
     # print(count, input_size, hidden_size, diago, restr, real, double, fixed, noise)
+    bias = tuple([True] * (num_layers - 1) + [bias])
 
     noise = (ntype, data.endswith('normal'), noise_s)
 

@@ -36,7 +36,7 @@ def Ham(kappa, L):
             H[n, n1] = -1j * (-1) ** y * kappa / 2
             H[n2, n] = -1j * (-1) ** y * kappa / 2
             H[n, n2] = 1j * (-1) ** y * kappa / 2
-    return H   # (L ** 2, L ** 2)
+    return H[None, None, ...]   # (1, 1, L ** 2, L ** 2)
 
 
 def Hams(kappa: torch.Tensor, L):   # kappa: (M,)

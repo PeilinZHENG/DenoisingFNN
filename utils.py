@@ -227,15 +227,18 @@ def float_or_bool(value):
 def readinfo(filename, anotherfile=None):
     with open(filename, "r") as f:
         cont = f.readlines()
-    matchObj = re.match(r'.*count=(.*?)\t.*input_size=(.*?)\thidden_size=(.*?)\tbias=(.*?).*\n', cont[0])
-    count, input_size = int(matchObj.group(1)), int(matchObj.group(2))
-    hidden_size, bias = matchObj.group(3), str_bool(matchObj.group(4))
+    matchObj = re.match(r'.*count=(.*?)\t.*input_size=(.*?)\thidden_size=(.*?)\t.*\n', cont[0])
+    count, input_size, hidden_size = int(matchObj.group(1)), int(matchObj.group(2)), matchObj.group(3)
     if hidden_size[0] != '(':
         hidden_size = None_or_int(hidden_size)
     else:
         hidden_size = tuple(map(None_or_int, hidden_size[1:-1].split(',')))
         if len(hidden_size) == 1:
             hidden_size = hidden_size[0]
+    matchObj = re.match(r'.*bias=(.*?)\t.*\n', cont[0])
+    bias = True
+    if matchObj is not None:
+        bias = str_bool(matchObj.group(1))
     matchObj = re.match(r'diago=(.*?)\trestr=(.*?)\treal=(.*?)\t.*double=(.*?)\tfixed=(.*?)\n', cont[1])
     diago, restr, real = matchObj.group(1), matchObj.group(2), str_bool(matchObj.group(3))
     double, fixed = str_bool(matchObj.group(4)), str_bool(matchObj.group(5))

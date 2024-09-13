@@ -21,7 +21,7 @@ def Ham(kappa, alpha, L):
         H[x1, x] = V[n].conj()
         H[x1, x2] = 1.
         H[x2, x1] = 1.
-    return H   # (L, L)
+    return H[None, None, ...]   # (1, 1, L, L)
 
 
 def Hams(kappa: torch.Tensor, alpha, L):  # kappa: (M,)

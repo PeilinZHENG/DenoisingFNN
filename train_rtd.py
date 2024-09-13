@@ -115,11 +115,11 @@ os.environ['NUMEXPR_NUM_THREADS'] = str(args.threads)
 torch.set_num_threads(args.threads)
 
 if args.dim == 1:
-    from datagen1D import Hams, Noise
+    from datagen1D import Ham, Hams, Noise
     L = args.input_size
     Ht_para = (torch.tensor([2]), (math.sqrt(5) - 1) / 2)
 else:
-    from datagen2D import Hams, Noise
+    from datagen2D import Ham, Hams, Noise
     L = round(math.sqrt(args.input_size))
     Ht_para = (torch.linspace(0.55, 1, args.M),)
 

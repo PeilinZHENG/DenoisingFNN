@@ -1,20 +1,20 @@
 ## Parameters of GPU
-gpu=5
+gpu=0
 threads=8
 
 # Parameters of Hamiltonian
 noise_s=0.0
-L=10
-dim=2
-M=10
-data=Chern_${L}_x1.05_normal
+L=100
+dim=1
+M=1
+data=quasi_${L}_x1.05_normal
 
 # Parameters of FNN
-NetID=m0+
+NetID=b0+
 z_imag=1e-3
 count=51
-num_layers=2
-hidden_size=64
+num_layers=6
+hidden_size=64,36,16,36,64
 if [ $dim == 1 ]
 then
   input_size=$L
@@ -36,11 +36,11 @@ gamma=0.5
 ss=50
 seed=0
 
-epochs=501
+epochs=101
 workers=8
-batchsize=64
+batchsize=256
 print_freq=10
-save_freq=50
+save_freq=10
 
 
 ## paths
