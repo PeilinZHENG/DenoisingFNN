@@ -120,7 +120,7 @@ if __name__ == '__main__':
     if save and not os.path.exists(fig_path):
         os.mkdir(fig_path)
 
-    count, input_size, hidden_size, diago, restr, real, double, fixed, noise = readinfo(info_path)
+    count, input_size, hidden_size, bias, diago, restr, real, double, fixed, noise = readinfo(info_path)
     # print(count, input_size, hidden_size, diago, restr, real, double, fixed, noise)
 
     # noise = None

@@ -78,7 +78,7 @@ if __name__ == '__main__':
     path = 'models{}/{}/{}-layer/{}'.format('R' if rev else '', data, num_layers, NetID)
     info_path = f'{path}/info.txt'
 
-    count, input_size, hidden_size, diago, restr, real, double, fixed, noise = readinfo(info_path)
+    count, input_size, hidden_size, bias, diago, restr, real, double, fixed, noise = readinfo(info_path)
     # print(count, input_size, hidden_size, diago, restr, real, double, fixed, noise)
 
     noise = (ntype, data.endswith('normal'), noise_s)

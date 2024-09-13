@@ -227,8 +227,9 @@ def float_or_bool(value):
 def readinfo(filename, anotherfile=None):
     with open(filename, "r") as f:
         cont = f.readlines()
-    matchObj = re.match(r'.*count=(.*?)\t.*input_size=(.*?)\thidden_size=(.*?)\t.*\n', cont[0])
-    count, input_size, hidden_size = int(matchObj.group(1)), int(matchObj.group(2)), matchObj.group(3)
+    matchObj = re.match(r'.*count=(.*?)\t.*input_size=(.*?)\thidden_size=(.*?)\tbias=(.*?).*\n', cont[0])
+    count, input_size = int(matchObj.group(1)), int(matchObj.group(2))
+    hidden_size, bias = matchObj.group(3), str_bool(matchObj.group(4))
     if hidden_size[0] != '(':
         hidden_size = None_or_int(hidden_size)
     else:
@@ -273,7 +274,7 @@ def readinfo(filename, anotherfile=None):
             noise = tuple(map(float_or_bool, data[1:-1].split(',')))
     if anotherfile is not None:
         shutil.copyfile(filename, anotherfile)
-    return count, input_size, hidden_size, diago, restr, real, double, fixed, noise
+    return count, input_size, hidden_size, bias, diago, restr, real, double, fixed, noise
 
 
 def save_checkpoint(state, is_best, filename, args):

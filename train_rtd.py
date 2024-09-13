@@ -80,6 +80,8 @@ parser.add_argument('--count', type=int,
 parser.add_argument('--num_layers', type=int, metavar='N')
 parser.add_argument('--input_size', type=int, metavar='N')
 parser.add_argument('--hidden_size')
+parser.add_argument('--bias', action='store_true',
+                    help='with(out) bias of the output layer')
 parser.add_argument('--diago', default=False,
                     help='Diagonal h')
 parser.add_argument('--restr', default=False,
@@ -132,8 +134,8 @@ def main(args):
     args.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     args.f = open('{}/info.txt'.format(args.path), 'w')
-    args.f.write('z_imag={}\tcount={}\tnum_layers={}\tinput_size={}\thidden_size={}\trev={}\tretH={}\n'.format(
-        args.z_imag, args.count, args.num_layers, args.input_size, args.hidden_size, args.rev, args.retH))
+    args.f.write('z_imag={}\tcount={}\tnum_layers={}\tinput_size={}\thidden_size={}\tbias={}\trev={}\tretH={}\n'.format(
+        args.z_imag, args.count, args.num_layers, args.input_size, args.hidden_size, args.bias[-1], args.rev, args.retH))
     args.f.write('diago={}\trestr={}\treal={}\tinit_bound={}\tdrop={}\tdisor={}\tdouble={}\tfixed={}\n'.format(
         args.diago, args.restr, args.real, args.init_bound, args.drop, args.disor, args.double, args.fixed))
     args.f.write('noise={}\tnorm={}\topt={}\tlr={}\tbetas={}\twd={}\tsch={}\tgamma={}\tstep_size={}\n'.format(
@@ -168,11 +170,11 @@ def main_worker(args):
         z = torch.linspace(-2, 2, args.count) + 1j * args.z_imag
     # torch.save(z, '{}/z.pt'.format(args.path))
     if args.rev:
-        model = RFNN(z, args.num_layers, args.input_size, args.hidden_size, True, args.diago, args.restr,
-                     args.real, args.noise, args.drop, args.disor, args.init_bound, args.double, args.fixed)
+        model = RFNN(z, args.num_layers, args.input_size, args.hidden_size, args.bias, True, args.diago,
+                     args.restr, args.real, args.noise, args.drop, args.disor, args.init_bound, args.double, args.fixed)
     else:
-        model = FNN(z, args.num_layers, args.input_size, args.hidden_size, True, args.diago, args.restr,
-                    args.real, args.noise, args.drop, args.disor, args.init_bound, args.double, args.retH)
+        model = FNN(z, args.num_layers, args.input_size, args.hidden_size, args.bias, True, args.diago,
+                    args.restr, args.real, args.noise, args.drop, args.disor, args.init_bound, args.double, args.retH)
     print(model)
     args.f.write('{}\n\n'.format(model))
     args.f.flush()
@@ -377,6 +379,7 @@ if __name__ == '__main__':
         args.restr = args.restr[0]
     else:
         args.restr = tuple(args.restr)
+    args.bias = tuple([True] * (args.num_layers - 1) + [args.bias])
 
     if args.noise_s < 1e-8:
         args.noise = None
