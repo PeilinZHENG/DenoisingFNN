@@ -181,7 +181,7 @@ class RFNN(Abstract):
 class GLayer(nn.Module):
     def __init__(self, input_size, output_size: Union[int, None] = None, bias: bool = True, hermi: bool = True,
                  diago: Union[bool, int] = False, restr: Union[bool, int, tuple] = False, real: bool = False,
-                 noise :Optional[tuple] = None, drop: float = 0., sigma: float = 0., init_bound: float = 0.1,
+                 noise: Optional[tuple] = None, drop: float = 0., sigma: float = 0., init_bound: float = 0.1,
                  double: bool = False):
         '''
         :param bias: True: with h_bias, False: without h_bias
@@ -336,6 +336,8 @@ class GLayer(nn.Module):
                     self.h_idx = (a_index, b_index)
                     self.hod = nn.Parameter(torch.zeros(len(b_index), dtype=self.dtype))
                     nn.init.uniform_(self.hod, -bound, bound)
+                else:
+                    self.register_parameter('hod', None)
             elif self.hermi:
                 self.h_idx = tuple(torch.triu_indices(self.size, self.size, offset=1))
                 self.h = nn.Parameter(torch.zeros(self.size, dtype=torch.float64 if double else torch.float32))
@@ -343,10 +345,12 @@ class GLayer(nn.Module):
                 nn.init.uniform_(self.hod, -bound, bound)
             else:
                 self.h = nn.Parameter(torch.zeros((self.size, self.size), dtype=self.dtype))
+                self.register_parameter('hod', None)
             nn.init.uniform_(self.h, -bound, bound)
             # nn.init.zeros_(self.h)
         else:
             self.register_parameter('h', None)
+            self.register_parameter('hod', None)
 
     def sanity_check(self):
         if type(self.diago) is not bool:
@@ -508,5 +512,17 @@ class ComplexMSELoss(nn.MSELoss):
         r = F.mse_loss(input.real, target.real, reduction=self.reduction)
         i = F.mse_loss(input.imag, target.imag, reduction=self.reduction)
         return r + i
+
+
+class ComplexCSLoss(nn.Module):
+    def __init__(self, eps: float = 1e-8) -> None:
+        super(ComplexCSLoss, self).__init__()
+        self.eps = eps
+
+    def forward(self, input: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        input, target = input.flatten(start_dim=-2), target.flatten(start_dim=-2)
+        inner_product = (input * target.conj()).real.sum(dim=-1)
+        norms = torch.clamp(input.norm(dim=-1) * target.norm(dim=-1), min=self.eps)
+        return (1. - inner_product / norms).sum()
 
 

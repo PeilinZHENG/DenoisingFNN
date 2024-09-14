@@ -1,5 +1,5 @@
 ## Parameters of GPU
-gpu=3
+gpu=0
 threads=8
 
 # Parameters of Hamiltonian
@@ -10,11 +10,11 @@ M=1
 data=quasi_${L}_x1.05_normal
 
 # Parameters of FNN
-NetID=test+
+NetID=bc0+
 z_imag=1e-3
 count=51
-num_layers=2
-hidden_size=64
+num_layers=6
+hidden_size=64,36,16,36,64
 if [ $dim == 1 ]
 then
   input_size=$L
@@ -34,6 +34,7 @@ betas=0.9,0.999
 sch=StepLR
 gamma=0.5
 ss=50
+reg=0,None,None
 seed=0
 
 epochs=101
@@ -58,7 +59,7 @@ python train.py \
   --z_imag $z_imag --count $count --num_layers $num_layers --input_size $input_size --hidden_size $hidden_size \
   --NetID $NetID --restr $restr --diago $diago --init_bound $bound --drop $drop --disor $disor --noise_s $noise_s \
   --dim $dim --data $data --opt $opt --lr $lr --wd $wd --betas $betas --sch $sch --gamma $gamma --ss $ss --noise_t \
-  --bias --retH
+  --reg $reg --lfunc --retH
 
 
 

@@ -9,7 +9,7 @@ from torch.utils.data import Dataset, Sampler, DataLoader, _utils
 from torch.utils.data.dataloader import _SingleProcessDataLoaderIter
 from torch import optim
 from torch.optim import lr_scheduler
-from typing import Sized, Iterator, Union
+from typing import Optional, Union
 
 
 def Optimizer(opt, params, lr=1e-3, weight_decay=0., momentum=0., betas=(0.9, 0.999), max_iter=20):
@@ -124,39 +124,24 @@ class LoadData(Dataset):
         return self.dataload.shape[0]
 
 
-class CtrlRandomSampler(Sampler[int]):
-    data_source: Sized
-    def __init__(self, data_source: Sized) -> None:
-        self.data_source = data_source
-        self.my_list = list(range(len(self.data_source)))
-        random.shuffle(self.my_list)
-        self.num_data = len(self.my_list)
+class Regularization:
+    def __init__(self, eta: float, step_size: Optional[int] = None, sigma: Optional[float] = None):
+        self.steps = 0
+        self.eta = eta
+        self.step_size = step_size
+        self.sigma = sigma
 
-    def __iter__(self) -> Iterator[int]:
-        return iter(self.my_list)
+    def __call__(self, loss, net, count: bool = False):
+        if self.eta < 1e-10: return loss
+        if count: self.steps += 1
+        if (self.step_size is not None) and (self.sigma is not None) and (self.steps % self.step_size == 0):
+            self.eta *= self.sigma
+        if net.layers[-1].h is not None:
+            loss = loss + net.layers[-1].h.norm().pow(2)
+        if net.layers[-1].hod is not None:
+            loss = loss + net.layers[-1].hod.norm().pow(2)
+        return loss
 
-    def __len__(self) -> int:
-        return self.num_data
-
-
-class MyDataLoader(DataLoader):
-    def __init__(self, dataset, batch_size, shuffle, pin_memory):
-        super(MyDataLoader, self).__init__(dataset=dataset, batch_size=batch_size, shuffle=shuffle, pin_memory=pin_memory)
-
-    def _get_iterator(self):
-        return MySingleProcessDataLoaderIter(self)
-
-
-class MySingleProcessDataLoaderIter(_SingleProcessDataLoaderIter):
-    def __init__(self, loader):
-        super(MySingleProcessDataLoaderIter, self).__init__(loader)
-
-    def _next_data(self):
-        index = self._next_index()  # may raise StopIteration
-        data = self._dataset_fetcher.fetch(index)  # may raise StopIteration
-        if self._pin_memory:
-            data = _utils.pin_memory.pin_memory(data, self._pin_memory_device)
-        return data, index
 
 
 def float_or_complex(value):
@@ -239,7 +224,7 @@ def readinfo(filename, anotherfile=None):
     bias = True
     if matchObj is not None:
         bias = str_bool(matchObj.group(1))
-    matchObj = re.match(r'diago=(.*?)\trestr=(.*?)\treal=(.*?)\t.*double=(.*?)\tfixed=(.*?)\n', cont[1])
+    matchObj = re.match(r'diago=(.*?)\trestr=(.*?)\treal=(.*?)\t.*double=(.*?)\tfixed=(.*?).*\n', cont[1])
     diago, restr, real = matchObj.group(1), matchObj.group(2), str_bool(matchObj.group(3))
     double, fixed = str_bool(matchObj.group(4)), str_bool(matchObj.group(5))
     if diago[0] != '(':

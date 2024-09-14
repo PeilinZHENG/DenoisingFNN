@@ -6,7 +6,7 @@ import torch
 from torch import nn
 
 from utils import *
-from fnn import FNN, RFNN, ComplexMSELoss
+from fnn import FNN, RFNN, ComplexMSELoss, ComplexCSLoss
 
 warnings.filterwarnings('ignore')
 
@@ -40,6 +40,8 @@ parser.add_argument('--val_bc', default=8, type=int, metavar='N',
                     help='validation batch cycle')
 parser.add_argument('--norm', action='store_true',
                     help='loss with normalization factor')
+parser.add_argument('--lfunc', action='store_true',
+                    help='loss function: CS (True) / MSE (False)')
 parser.add_argument('--opt', default='SGD', type=str, metavar='OPT',
                     help='optimizer name')
 parser.add_argument('--lr', default=1e-3, type=float,
@@ -102,6 +104,8 @@ parser.add_argument('--retH', action='store_true',
                     help='return Hamiltonian')
 parser.add_argument('--fixed', action='store_true',
                     help='fixed H0')
+parser.add_argument('--reg',
+                    help='regularization parameter of the last layer')
 
 
 args = parser.parse_args()
@@ -136,10 +140,10 @@ def main(args):
     args.f = open('{}/info.txt'.format(args.path), 'w')
     args.f.write('z_imag={}\tcount={}\tnum_layers={}\tinput_size={}\thidden_size={}\tbias={}\trev={}\tretH={}\n'.format(
         args.z_imag, args.count, args.num_layers, args.input_size, args.hidden_size, args.bias[-1], args.rev, args.retH))
-    args.f.write('diago={}\trestr={}\treal={}\tinit_bound={}\tdrop={}\tdisor={}\tdouble={}\tfixed={}\n'.format(
-        args.diago, args.restr, args.real, args.init_bound, args.drop, args.disor, args.double, args.fixed))
-    args.f.write('noise={}\tnorm={}\topt={}\tlr={}\tbetas={}\twd={}\tsch={}\tgamma={}\tstep_size={}\n'.format(
-        args.noise, args.norm, args.opt, args.lr, args.betas, args.wd, args.sch, args.gamma, args.ss))
+    args.f.write('diago={}\trestr={}\treal={}\tinit_bound={}\tdrop={}\tdisor={}\tdouble={}\tfixed={}\treg={}\n'.format(
+        args.diago, args.restr, args.real, args.init_bound, args.drop, args.disor, args.double, args.fixed, args.reg))
+    args.f.write('noise={}\tnorm={}\tlfunc={}\topt={}\tlr={}\tbetas={}\twd={}\tsch={}\tgamma={}\tstep_size={}\n'.format(
+        args.noise, args.norm, args.lfunc, args.opt, args.lr, args.betas, args.wd, args.sch, args.gamma, args.ss))
     args.f.write('seed={}\tdim={}\tdataset={}\tdevice={}\tworkers={}\tepochs={}\tstart_epoch={}\n'.format(
         args.seed, args.dim, args.data, args.device, args.workers, args.epochs, args.start_epoch))
     args.f.write('strength={}\tbatch_size={}\ttrain_bc={}\tval_bc={}\n'.format(
@@ -195,7 +199,11 @@ def main_worker(args):
     init_lr = args.lr * args.batch_size / 256
 
     # define loss function (criterion) and optimizer
-    criterion = ComplexMSELoss(reduction='sum').to(args.device)
+    if args.lfunc:
+        criterion = ComplexCSLoss().to(args.device)
+    else:
+        criterion = ComplexMSELoss(reduction='sum').to(args.device)
+    regular = Regularization(*(args.reg))
 
     model = model.to(args.device)
     optimizer = Optimizer(args.opt, model.parameters(), lr=init_lr, weight_decay=args.wd, betas=args.betas)
@@ -237,10 +245,10 @@ def main_worker(args):
 
     for epoch in range(args.start_epoch, args.epochs):
         # train for one epoch
-        train(target, model, criterion, optimizer, epoch, Ht, z, args)
+        train(target, model, criterion, regular, optimizer, epoch, Ht, z, args)
 
         # evaluate on validation set
-        val_loss = validate(target, model, criterion, Ht, z, args)
+        val_loss = validate(target, model, criterion, regular, Ht, z, args)
 
         # scheduler the learning rate
         scheduler.step()
@@ -290,7 +298,7 @@ def genData(Ht, z, args):
     return data, norms
 
 
-def train(target, net, criterion, optimizer, epoch, Ht, z, args):
+def train(target, net, criterion, regular, optimizer, epoch, Ht, z, args):
     batch_time = AverageMeter('Time', ':6.3f')
     losses = AverageMeter('Loss', ':.4e')
     progress = ProgressMeter(args.train_bc, [batch_time, losses], prefix="Epoch: [{}]".format(epoch))
@@ -306,6 +314,7 @@ def train(target, net, criterion, optimizer, epoch, Ht, z, args):
         output = net(data)     # (bz, M, count, size, size)
         # print(output[0])
         loss = criterion(output / norms, target / norms) / args.batch_size / n / args.count
+        loss = regular(loss, net, i == 0)
 
         # measure accuracy and record loss
         losses.update(loss.item(), data.shape[0])
@@ -326,7 +335,7 @@ def train(target, net, criterion, optimizer, epoch, Ht, z, args):
     args.loss_record.append(float(f'{losses.avg:.4e}'))
 
 
-def validate(target, net, criterion, Ht, z, args):
+def validate(target, net, criterion, regular, Ht, z, args):
     batch_time = AverageMeter('Time', ':6.3f')
     losses = AverageMeter('Loss', ':.4e')
     progress = ProgressMeter(args.val_bc, [batch_time, losses], prefix='Test: ')
@@ -342,6 +351,7 @@ def validate(target, net, criterion, Ht, z, args):
 
             # compute loss
             loss = criterion(net(data) / norms, target / norms) / args.batch_size / n / args.count
+            loss = regular(loss, net)
 
             # measure accuracy and record loss
             losses.update(loss.item(), data.shape[0])
@@ -385,6 +395,8 @@ if __name__ == '__main__':
         args.noise = None
     else:
         args.noise = (args.noise_t, args.noise_d, args.noise_s)
+    args.reg = args.reg.split(',')
+    args.reg = (float(args.reg[0]), None_or_int(args.reg[1]), None_or_float(args.reg[2]))
 
     args.fixed = args.fixed or not args.rev
     args.data = (f"{args.data}_{L}_{'x' if args.noise_t else '+'}"

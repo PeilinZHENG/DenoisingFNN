@@ -35,6 +35,7 @@ betas=0.9,0.999
 sch=StepLR
 gamma=0.5
 ss=50
+reg=1,50,2
 seed=0
 
 epochs=501
@@ -61,7 +62,7 @@ python train_rtd.py \
   --z_imag $z_imag --count $count --num_layers $num_layers --input_size $input_size --hidden_size $hidden_size \
   --NetID $NetID --restr $restr --diago $diago --init_bound $bound --drop $drop --disor $disor --noise_s $noise_s \
   --dim $dim --data $data --opt $opt --lr $lr --wd $wd --betas $betas --sch $sch --gamma $gamma --ss $ss --noise_t \
-  --strength $strength --train_bc $train_bc --val_bc $val_bc --noise_d --retH
+  --reg $reg --strength $strength --train_bc $train_bc --val_bc $val_bc --lfunc --noise_d --retH
 
 
 
