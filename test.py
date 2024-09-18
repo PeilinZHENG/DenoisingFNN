@@ -2,7 +2,7 @@ import math
 import numpy as np
 import torch
 import os, warnings
-from fnn import FNN, RFNN
+from fnn import FNN, RFNN, ComplexCSLoss
 from utils import readinfo, H2G
 
 warnings.filterwarnings('ignore')
@@ -13,7 +13,7 @@ torch.manual_seed(1)
 L = 100
 data = f'quasi_{L}_x1.05_normal'
 num_layers = 6
-NetID = 'b0+'
+NetID = 'bc0+'
 rev = False
 amount = 5
 ntype = True  # True: times (x), False: add (+)
@@ -66,8 +66,12 @@ def main():
             errorG = (Gr - Gt).norm(dim=(-2, -1)).mean(dim=(1, 2)).cpu().numpy()
             print(f'{i + 1}\tErrorH:\t{errorH}')
             print(f'{i + 1}\tErrorG:\t{errorG}')
-        H = 0 if model.layers[-1].h is None else model.layers[-1].h_bias()
+        H = torch.zeros_like(Ht) if model.layers[-1].h is None else model.layers[-1].h_bias()
         T = model.layers[-1].t_weight()
+        # cs = ComplexCSLoss().to(device)
+        # print(cs(H, Ht) / count)
+        # print(H)
+        # print(Ht)
         print(f'Last Layer:\tdH={(H - Ht).squeeze(1).norm(dim=(-2, -1)).cpu().numpy()}\tT={T.flatten().norm().item()}')
 
 

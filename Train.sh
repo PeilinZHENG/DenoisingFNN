@@ -10,11 +10,11 @@ M=1
 data=quasi_${L}_x1.05_normal
 
 # Parameters of FNN
-NetID=c0+
+NetID=rc0+
 z_imag=1e-3
 count=51
-num_layers=2
-hidden_size=64
+num_layers=6
+hidden_size=64,36,16,36,64
 if [ $dim == 1 ]
 then
   input_size=$L
@@ -34,7 +34,7 @@ betas=0.9,0.999
 sch=StepLR
 gamma=0.5
 ss=50
-reg=0,None,None
+reg=1,50,2
 seed=0
 
 epochs=101

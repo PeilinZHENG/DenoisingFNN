@@ -179,7 +179,7 @@ def main_worker(args):
             print("=> loading checkpoint '{}'".format(args.pretrained))
             checkpoint = torch.load(args.pretrained, map_location="cpu")
             args.start_epoch = 0
-            model.load_state_dict(checkpoint['state_dict'], strict=False)
+            model.load_state_dict(checkpoint['state_dict'])
 
             print("=> loaded pre-trained model '{}'".format(args.pretrained))
         else:
@@ -210,7 +210,7 @@ def main_worker(args):
                 checkpoint = torch.load(args.resume, map_location=args.device)
             args.start_epoch = checkpoint['epoch']
             best_loss = checkpoint['best_loss']
-            model.load_state_dict(checkpoint['state_dict'], strict=False)
+            model.load_state_dict(checkpoint['state_dict'])
             optimizer.load_state_dict(checkpoint['optimizer'])
             print("=> loaded checkpoint '{}' (epoch {})".format(args.resume, checkpoint['epoch']))
         else:
