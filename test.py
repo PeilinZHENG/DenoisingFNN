@@ -13,7 +13,7 @@ torch.manual_seed(1)
 L = 100
 data = f'quasi_{L}_x1.05_normal'
 num_layers = 6
-NetID = 'bc0+'
+NetID = 'rc0+'
 rev = False
 amount = 5
 ntype = True  # True: times (x), False: add (+)
@@ -56,26 +56,34 @@ def main():
     Gt = H2G(Ht, model.z)                               # (M, count, size, size)
     Hr = Ht + noises                                    # (amount, M, 1, size, size)
     Gr = H2G(Hr, model.z)                               # (amount, M, count, size, size)
-    print('NoiseH:', noises.norm(dim=(-2, -1)).mean(dim=(1, 2)).cpu().numpy())
-    print('NoiseG:', (Gr - Gt).norm(dim=(-2, -1)).mean(dim=(1, 2)).cpu().numpy())
     with torch.no_grad():
+        criterion = cs if 'c' in NetID else mse
+        print('NoiseH:', noises.norm(dim=(-2, -1)).mean(dim=(1, 2)).cpu().numpy())
+        print('ErrorH:', criterion(Hr, Ht))
+        print('ErrorG:', criterion(Gr, Gt))
         for i in range(p):
             Hr = model(Gr)                              # (amount, M, count, size, size)
             Gr = H2G(Hr, model.z)                       # (amount, M, count, size, size)
-            errorH = (Hr - Ht).norm(dim=(-2, -1)).mean(dim=(1, 2)).cpu().numpy()
-            errorG = (Gr - Gt).norm(dim=(-2, -1)).mean(dim=(1, 2)).cpu().numpy()
+            errorH = criterion(Hr, Ht)
+            errorG = criterion(Gr, Gt)
             print(f'{i + 1}\tErrorH:\t{errorH}')
             print(f'{i + 1}\tErrorG:\t{errorG}')
         H = torch.zeros_like(Ht) if model.layers[-1].h is None else model.layers[-1].h_bias()
         T = model.layers[-1].t_weight()
-        # cs = ComplexCSLoss().to(device)
-        # print(cs(H, Ht) / count)
+        print(f'Last Layer:\nT={T.flatten().norm().item()}\ndH={criterion(H, Ht)}')
         # print(H)
         # print(Ht)
-        print(f'Last Layer:\tdH={(H - Ht).squeeze(1).norm(dim=(-2, -1)).cpu().numpy()}\tT={T.flatten().norm().item()}')
 
+def cs(input, target):
+    input, target = input.flatten(start_dim=-2), target.flatten(start_dim=-2)
+    inner_product = (input * target.conj()).real.sum(dim=-1)
+    norms = torch.clamp(input.norm(dim=-1) * target.norm(dim=-1), min=1e-8)
+    res = 1. - inner_product / norms
+    return res.mean(dim=tuple(range(1, res.dim()))).cpu().numpy()
 
-
+def mse(input, target):
+    res = (input - target).norm(dim=(-2, -1))
+    return res.mean(dim=tuple(range(1, res.dim()))).cpu().numpy()
 
 
 if __name__ == '__main__':
