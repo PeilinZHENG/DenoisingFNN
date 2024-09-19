@@ -13,7 +13,7 @@ torch.manual_seed(1)
 L = 100
 data = f'quasi_{L}_x1.05_normal'
 num_layers = 6
-NetID = 'rc0+'
+NetID = 'rc1+'
 rev = False
 amount = 5
 ntype = True  # True: times (x), False: add (+)

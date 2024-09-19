@@ -1,5 +1,5 @@
 ## Parameters of GPU
-gpu=2
+gpu=3
 threads=8
 
 # Parameters of Hamiltonian
@@ -10,7 +10,7 @@ M=1
 data=quasi_${L}_x1.05_normal
 
 # Parameters of FNN
-NetID=rc1+
+NetID=c0+
 z_imag=1e-3
 count=51
 num_layers=6
@@ -34,7 +34,7 @@ betas=0.9,0.999
 sch=StepLR
 gamma=0.5
 ss=50
-reg=1,50,2
+reg=0,None,None
 seed=0
 
 epochs=101
