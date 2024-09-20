@@ -12,8 +12,8 @@ torch.manual_seed(1)
 
 L = 100
 data = f'quasi_{L}_x1.05_normal'
-num_layers = 4
-NetID = 'b0+'
+num_layers = 6
+NetID = 't0+'
 rev = False
 amount = 5
 ntype = True  # True: times (x), False: add (+)
@@ -57,7 +57,8 @@ def main():
     Hr = Ht + noises                                    # (amount, M, 1, size, size)
     Gr = H2G(Hr, model.z)                               # (amount, M, count, size, size)
     with torch.no_grad():
-        criterion = cs if 'c' in NetID else mse
+        criterion = cs
+        # criterion = cs if 'c' in NetID else mse
         print('NoiseH:', noises.norm(dim=(-2, -1)).mean(dim=(1, 2)).cpu().numpy())
         print('ErrorH:', criterion(Hr, Ht))
         print('ErrorG:', criterion(Gr, Gt))
