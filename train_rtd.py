@@ -6,7 +6,7 @@ import torch
 from torch import nn
 
 from utils import *
-from fnn import FNN, RFNN, ComplexMSELoss, ComplexCSLoss
+from fnn import FNN, RFNN, ComplexMSELoss, ComplexCSLoss, ComplexRLTLoss
 
 warnings.filterwarnings('ignore')
 
@@ -40,8 +40,8 @@ parser.add_argument('--val_bc', default=8, type=int, metavar='N',
                     help='validation batch cycle')
 parser.add_argument('--norm', action='store_true',
                     help='loss with normalization factor')
-parser.add_argument('--lfunc', action='store_true',
-                    help='loss function: CS (True) / MSE (False)')
+parser.add_argument('--lfunc', default='MSE', type=str,
+                    help='loss function: CS, MSE, RLT, RLTS')
 parser.add_argument('--opt', default='SGD', type=str, metavar='OPT',
                     help='optimizer name')
 parser.add_argument('--lr', default=1e-3, type=float,
@@ -199,10 +199,14 @@ def main_worker(args):
     init_lr = args.lr * args.batch_size / 256
 
     # define loss function (criterion) and optimizer
-    if args.lfunc:
+    if args.lfunc == 'CS':
         criterion = ComplexCSLoss().to(args.device)
-    else:
+    elif args.lfunc == 'MSE':
         criterion = ComplexMSELoss(reduction='sum').to(args.device)
+    elif args.lfunc == 'RLT':
+        criterion = ComplexRLTLoss().to(args.device)
+    else:
+        criterion = ComplexRLTLoss(stop_eta_grad=True).to(args.device)
     regular = Regularization(*(args.reg))
 
     model = model.to(args.device)

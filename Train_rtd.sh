@@ -24,10 +24,11 @@ else
 fi
 restr=False       # False: fc, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
 diago=False       # True, False, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
-bound=1.         # initial bound
+bound=0.1         # initial bound
 drop=0
 disor=0
 
+lfunc=RLTS        # CS, MSE, RLT, RLTS
 opt=Adam
 lr=1e-3
 wd=0
@@ -62,7 +63,7 @@ python train_rtd.py \
   --z_imag $z_imag --count $count --num_layers $num_layers --input_size $input_size --hidden_size $hidden_size --retH \
   --NetID $NetID --restr $restr --diago $diago --init_bound $bound --drop $drop --disor $disor --noise_s $noise_s \
   --dim $dim --data $data --opt $opt --lr $lr --wd $wd --betas $betas --sch $sch --gamma $gamma --ss $ss --noise_t \
-  --reg $reg --strength $strength --train_bc $train_bc --val_bc $val_bc --lfunc --noise_d
+  --lfunc $lfunc --reg $reg --strength $strength --train_bc $train_bc --val_bc $val_bc --lfunc --noise_d
 
 
 

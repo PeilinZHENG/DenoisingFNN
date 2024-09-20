@@ -520,9 +520,27 @@ class ComplexCSLoss(nn.Module):
         self.eps = eps
 
     def forward(self, input: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
-        input, target = input.flatten(start_dim=-2), target.flatten(start_dim=-2)
-        inner_product = (input * target.conj()).real.sum(dim=-1)
-        norms = torch.clamp(input.norm(dim=-1) * target.norm(dim=-1), min=self.eps)
+        input, target = input.flatten(start_dim=-2), target.flatten(start_dim=-2)  # (bz, M, count, xx), (M, count, xx)
+        inner_product = (input * target.conj()).real.sum(dim=-1)  # (bz, M, count)
+        norms = torch.clamp(input.norm(dim=-1) * target.norm(dim=-1), min=self.eps)  # (bz, M, count)
         return (1. - inner_product / norms).sum()
+
+
+class ComplexRLTLoss(nn.Module):
+    def __init__(self, stop_eta_grad: bool = False, eps: float = 1e-8) -> None:
+        super(ComplexRLTLoss, self).__init__()
+        self.stop_eta_grad = stop_eta_grad
+        self.eps = eps
+
+    def forward(self, input: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        input, target = input.flatten(start_dim=-2), target.flatten(start_dim=-2)  # (bz, M, count, xx), (M, count, xx)
+        t_sqr = torch.clamp(target.norm(dim=-1), min=self.eps).pow(2)  # (M, count)
+        if self.stop_eta_grad:
+            inner_product = (input.detach() * target.conj()).real.sum(dim=-1)  # (bz, M, count)
+        else:
+            inner_product = (input * target.conj()).real.sum(dim=-1)  # (bz, M, count)
+        eta = inner_product.mean(dim=-1, keepdim=True) / t_sqr.mean(dim=-1, keepdim=True)  # (bz, M, 1)
+        norms = torch.clamp(eta.pow(2) * t_sqr, min=self.eps)
+        return ((input - eta.unsqueeze(-1) * target).norm().pow(2) / norms).sum()
 
 
