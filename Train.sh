@@ -1,5 +1,5 @@
 ## Parameters of GPU
-gpu=3
+gpu=2
 threads=8
 
 # Parameters of Hamiltonian
@@ -10,11 +10,11 @@ M=1
 data=quasi_${L}_x1.05_normal
 
 # Parameters of FNN
-NetID=c0+
+NetID=b0+
 z_imag=1e-3
 count=51
-num_layers=6
-hidden_size=64,36,16,36,64
+num_layers=4
+hidden_size=144,196,144
 if [ $dim == 1 ]
 then
   input_size=$L
@@ -23,7 +23,7 @@ else
 fi
 restr=False       # False: fc, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
 diago=False       # True, False, 1: 1D NN, 2: 2D NN, 3: 1D NNN, 4: 2D NNN
-bound=1         # initial bound
+bound=0.1         # initial bound
 drop=0
 disor=0
 
@@ -39,7 +39,7 @@ seed=0
 
 epochs=101
 workers=8
-batchsize=256
+batchsize=64
 print_freq=10
 save_freq=10
 
@@ -59,7 +59,7 @@ python train.py \
   --z_imag $z_imag --count $count --num_layers $num_layers --input_size $input_size --hidden_size $hidden_size --retH \
   --NetID $NetID --restr $restr --diago $diago --init_bound $bound --drop $drop --disor $disor --noise_s $noise_s \
   --dim $dim --data $data --opt $opt --lr $lr --wd $wd --betas $betas --sch $sch --gamma $gamma --ss $ss --noise_t \
-  --reg $reg --bias --lfunc
+  --reg $reg
 
 
 

@@ -13,12 +13,12 @@ torch.manual_seed(1)
 L = 100
 data = f'quasi_{L}_x1.05_normal'
 num_layers = 6
-NetID = 'rc1+'
+NetID = 'bc0+'
 rev = False
 amount = 5
 ntype = True  # True: times (x), False: add (+)
-noise_s = 0.00
-strength = (1., 1., 1.)
+noise_s = 0.05
+strength = (0.05, 0.05, 0.01)
 p = 5
 
 dim = 2 if data.startswith('Chern') else 1
