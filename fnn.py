@@ -536,11 +536,10 @@ class ComplexRLTLoss(nn.Module):
         input, target = input.flatten(start_dim=-2), target.flatten(start_dim=-2)  # (bz, M, count, xx), (M, count, xx)
         t_sqr = torch.clamp(target.norm(dim=-1), min=self.eps).pow(2)  # (M, count)
         if self.stop_eta_grad:
-            inner_product = (input.detach() * target.conj()).real.sum(dim=-1)  # (bz, M, count)
+            inner_product = (input.detach() * target.conj()).real.sum(dim=-1).mean(dim=-1, keepdim=True)  # (bz, M, 1)
         else:
-            inner_product = (input * target.conj()).real.sum(dim=-1)  # (bz, M, count)
-        eta = inner_product.mean(dim=-1, keepdim=True) / t_sqr.mean(dim=-1, keepdim=True)  # (bz, M, 1)
-        norms = torch.clamp(eta.pow(2) * t_sqr, min=self.eps)
-        return ((input - eta.unsqueeze(-1) * target).norm().pow(2) / norms).sum()
+            inner_product = (input * target.conj()).real.sum(dim=-1).mean(dim=-1, keepdim=True)  # (bz, M, 1)
+        eta = torch.clamp(inner_product / t_sqr.mean(dim=-1, keepdim=True), min=self.eps)  # (bz, M, 1)
+        return ((input - eta.unsqueeze(-1) * target).norm(dim=-1).pow(2) / eta.pow(2) / t_sqr).sum()
 
 
