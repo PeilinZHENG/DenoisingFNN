@@ -13,11 +13,11 @@ torch.manual_seed(1)
 L = 100
 data = f'quasi_{L}_x1.05_normal'
 num_layers = 6
-NetID = 't0+'
+NetID = 'bt0+'
 rev = False
 amount = 5
 ntype = True  # True: times (x), False: add (+)
-noise_s = 0.05
+noise_s = 0.0
 strength = (0.05, 0.05, 0.01)
 p = 5
 
