@@ -6,7 +6,7 @@ from fnn import FNN, RFNN, ComplexCSLoss
 from utils import readinfo, H2G
 
 warnings.filterwarnings('ignore')
-os.environ['CUDA_VISIBLE_DEVICES'] = '5'
+os.environ['CUDA_VISIBLE_DEVICES'] = '0'
 os.environ['CUDA_LAUNCH_BLOCKING'] = '1'
 torch.manual_seed(1)
 
