@@ -13,7 +13,7 @@ torch.manual_seed(1)
 L = 100
 data = f'quasi_{L}_x1.05_normal'
 num_layers = 6
-NetID = 'bt0+'
+NetID = 'c0+'
 rev = False
 amount = 5
 ntype = True  # True: times (x), False: add (+)
@@ -57,8 +57,13 @@ def main():
     Hr = Ht + noises                                    # (amount, M, 1, size, size)
     Gr = H2G(Hr, model.z)                               # (amount, M, count, size, size)
     with torch.no_grad():
-        criterion = cs
-        # criterion = cs if 'c' in NetID else mse
+        if 'c' in NetID:
+            criterion = cs
+        elif 't' in NetID or 's' in NetID:
+            criterion = rlt
+        else:
+            criterion = mse
+        # criterion = rlt
         print('NoiseH:', noises.norm(dim=(-2, -1)).mean(dim=(1, 2)).cpu().numpy())
         print('ErrorH:', criterion(Hr, Ht))
         print('ErrorG:', criterion(Gr, Gt))
@@ -71,7 +76,7 @@ def main():
             print(f'{i + 1}\tErrorG:\t{errorG}')
         H = torch.zeros_like(Ht) if model.layers[-1].h is None else model.layers[-1].h_bias()
         T = model.layers[-1].t_weight()
-        print(f'Last Layer:\nT={T.flatten().norm().item()}\ndH={criterion(H, Ht)}')
+        print(f'Last Layer:\nT={T.norm().item()}\ndH={criterion(H, Ht)}')
         # print(H)
         # print(Ht)
 
@@ -84,6 +89,14 @@ def cs(input, target):
 
 def mse(input, target):
     res = (input - target).norm(dim=(-2, -1))
+    return res.mean(dim=tuple(range(1, res.dim()))).cpu().numpy()
+
+def rlt(input, target):
+    input, target = input.flatten(start_dim=-2), target.flatten(start_dim=-2)  # (bz, M, count, xx), (M, count, xx)
+    t_sqr = torch.clamp(target.norm(dim=-1), min=1e-8).pow(2)  # (M, count)
+    inner_product = (input * target.conj()).real.sum(dim=-1).mean(dim=-1, keepdim=True)  # (bz, M, 1)
+    eta = torch.clamp(inner_product / t_sqr.mean(dim=-1, keepdim=True), min=1e-8)  # (bz, M, 1)
+    res = (input - eta.unsqueeze(-1) * target).norm(dim=-1).pow(2) / eta.pow(2) / t_sqr
     return res.mean(dim=tuple(range(1, res.dim()))).cpu().numpy()
 
 
