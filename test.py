@@ -77,7 +77,8 @@ def main():
         H = torch.zeros_like(Ht) if model.layers[-1].h is None else model.layers[-1].h_bias()
         T = model.layers[-1].t_weight()
         print(f'Last Layer:\nT={T.norm().item()}\ndH={criterion(H, Ht)}')
-        # print(H)
+        # print((H / 2.7885e-01 * 2 - Ht).norm())
+        # print(H / 2.7885e-01 * 2)
         # print(Ht)
 
 def cs(input, target):
