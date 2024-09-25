@@ -13,7 +13,7 @@ torch.manual_seed(1)
 L = 100
 data = f'quasi_{L}_x1.05_normal'
 num_layers = 6
-NetID = 't1+'
+NetID = 'ir0+'
 rev = False
 amount = 5
 ntype = True  # True: times (x), False: add (+)
@@ -45,9 +45,10 @@ def main():
 
     checkpoint = torch.load(f'{path}/model_best.pth.tar', map_location="cpu")
     model.load_state_dict(checkpoint['state_dict'], strict=True)
-    if model.z[0].imag < 1e-3:
-        model.z = model.z + 1j * (1e-3 - model.z[0].imag)
+    # if model.z[0].imag < 1e-3:
+    #     model.z = model.z + 1j * (1e-3 - model.z[0].imag)
     model = model.to(device)
+    print(model.z)
     print(model)
 
     # data and target
