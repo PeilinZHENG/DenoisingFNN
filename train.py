@@ -127,11 +127,22 @@ def main(args):
         random.seed(args.seed)
         torch.manual_seed(args.seed)
 
+    if args.z_imag < 1e-8:
+        T, n = 0.01, args.count // 2
+        args.count = 2 * n
+        z = 1j * (2 * torch.arange(-n, n) + 1) * torch.pi * T
+        s = f'T={T}'
+    else:
+        E = 2
+        z = torch.linspace(-E, E, args.count) + 1j * args.z_imag
+        s = f'E={E}\tz_imag={args.z_imag}'
+    # torch.save(z, '{}/z.pt'.format(args.path))
+
     args.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     args.f = open('{}/info.txt'.format(args.path), 'w')
-    args.f.write('z_imag={}\tcount={}\tnum_layers={}\tinput_size={}\thidden_size={}\tbias={}\trev={}\tretH={}\n'.format(
-        args.z_imag, args.count, args.num_layers, args.input_size, args.hidden_size, args.bias[-1], args.rev, args.retH))
+    args.f.write('{}\tcount={}\tnum_layers={}\tinput_size={}\thidden_size={}\tbias={}\trev={}\tretH={}\n'.format(
+        s, args.count, args.num_layers, args.input_size, args.hidden_size, args.bias[-1], args.rev, args.retH))
     args.f.write('diago={}\trestr={}\treal={}\tinit_bound={}\tdrop={}\tdisor={}\tdouble={}\tfixed={}\treg={}\n'.format(
         args.diago, args.restr, args.real, args.init_bound, args.drop, args.disor, args.double, args.fixed, args.reg))
     args.f.write('noise={}\tnorm={}\tlfunc={}\topt={}\tlr={}\tbetas={}\twd={}\tsch={}\tgamma={}\tstep_size={}\n'.format(
@@ -145,7 +156,7 @@ def main(args):
     args.loss_record = []
     args.testloss_record = []
 
-    main_worker(args)
+    main_worker(args, z)
 
     args.f.write('\nloss={}\n'.format(args.loss_record))
     args.f.write('test loss={}\n'.format(args.testloss_record))
@@ -153,16 +164,11 @@ def main(args):
     args.f.close()
 
 
-def main_worker(args):
+def main_worker(args, z):
     global best_loss
     print("Use GPU: {} for training".format(args.gpu))
 
     # create model
-    if args.count <= 1:
-        z = torch.tensor([1.]) + 1j * args.z_imag
-    else:
-        z = torch.linspace(-2, 2, args.count) + 1j * args.z_imag
-    # torch.save(z, '{}/z.pt'.format(args.path))
     if args.rev:
         model = RFNN(z, args.num_layers, args.input_size, args.hidden_size, args.bias, True, args.diago,
                      args.restr, args.real, args.noise, args.drop, args.disor, args.init_bound, args.double, args.fixed)
