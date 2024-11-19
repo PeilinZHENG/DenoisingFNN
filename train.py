@@ -400,6 +400,6 @@ if __name__ == '__main__':
     mymkdir(path)
     args.path = path
 
-    main(args)
+    main(args) # test
 
 
