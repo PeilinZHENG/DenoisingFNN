@@ -1,0 +1,8 @@
+# IDE configuration
+.idea/
+
+# Local notes
+docs/
+
+# Generated results
+results/
