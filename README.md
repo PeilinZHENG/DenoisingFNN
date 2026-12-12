@@ -2,6 +2,8 @@
 
 从仓库根目录运行 `python scripts/run.py probe`，可在有限能窗内比较固定双探针、集体读出及带可训练辅助格点的双探针。三者都以干净 Chern 晶格耦合到理想双探针时的 2×2 格林函数为参考。四个测试参数 κ = 0.625、0.725、0.825、0.925 均位于十个训练参数之间。
 
+[研究计划](research/plan.md)列出了后续数值实验、阶段验收标准和本机与 V100 的算力分工。
+
 ## 代码结构
 
 | 位置 | 内容 |
@@ -16,6 +18,9 @@
 |---|---|
 | `python scripts/run.py probe --help` | 查看探针实验参数。 |
 | `bash scripts/probe_sweep.sh [输出目录]` | 运行四组探针对照，默认将 JSON 写入仓库的 `probe_runs/`。 |
+| `python scripts/run.py probe-auxiliary --help` | 查看带噪辅助层的单卡训练和校准对照参数。 |
+| `python scripts/run.py probe-drift --help` | 扫描校准后的器件漂移和读数噪声。 |
+| `python scripts/run.py probe-drift-auxiliary --help` | 用同一漂移工况比较固定探针和带噪辅助层训练。 |
 | `bash scripts/Train.sh` 或 `bash scripts/Train_rtd.sh` | 使用原有的离线或在线训练配置。 |
 | `python scripts/run.py train --help` 或 `python scripts/run.py train-rtd --help` | 查看历史训练参数，用于自定义配置。 |
 | `python scripts/run.py generate-1d` 或 `python scripts/run.py generate-2d` | 按历史配置生成一维或二维数据。 |
@@ -65,6 +70,47 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
 ```
 
 每台器件在已知 κ = 0.775 上测量两端口响应，使用与四个测试 κ 独立的参考输入无序。器件的制造偏差在校准和测试之间固定。校准用标称与实测的逆格林函数之差拟合一个实标量或一个实对称 2×2 矩阵，将拟合值加到测试响应的逆矩阵上后再求逆。`calibration` 记录两种方案的误差、器件配对结果与拟合偏移。将 `--calibration-inputs` 改为 16，可用同一个已知 κ 下的 16 份独立无序输入做校准。相同种子下，第一份参考输入相同。
+
+### 带噪辅助层的 CUDA 先导实验
+
+下面的命令使用 PyTorch 自动微分，在单张 CUDA GPU 上分别训练 2 和 16 个辅助格点。两个宽度与固定双探针共用测试器件、输入无序和已知 κ 的校准输入。训练损失同时衡量干净响应、矩阵校准后的全噪声响应，以及响应随 κ 的变化。
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  python -B scripts/run.py probe-auxiliary --device cuda --seed 20261213 --steps 40 \
+  --output probe_runs/auxiliary_pilot/cuda_20261213.json
+```
+
+使用 `--device cpu` 和另一个输出文件可复现 CPU 对照。JSON 记录逐器件误差、校准后配对改变量、优化循环耗时和 CUDA 张量峰值显存。晶格对角化、投影缓存与留出测试使用 NumPy，计时覆盖 PyTorch 优化循环。
+
+### 校准后漂移
+
+以下命令分别复现一组 CPU 漂移扫描和一组本机 CUDA 辅助层对照。
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -B scripts/run.py probe-drift --seed 20261213 \
+  --output probe_runs/drift/seed_20261213.json
+python -B scripts/run.py probe-drift-auxiliary --device cuda --seed 20261220 \
+  --output probe_runs/drift_auxiliary/cuda_20261220.json
+```
+
+CPU 扫描比较冻结与当期矩阵校准、逆响应的去迹和频率差，以及利用干净 Chern 响应族联合拟合 κ 和末层偏移。GPU 对照对固定探针和 2、8、16 格点使用同一批器件、输入与测量噪声，并分别比较冻结矩阵和联合拟合。已存在的 JSON 可保留，复现时可用新的输出文件。[本机实验结果](research/drift-results.md)
+
+### 扫频内时变漂移
+
+在 CPU 上运行下面的对照。三个拟合使用相同的复数两端口读数，分别允许常量偏移、随扫频时间线性变化的共模、以及任意逐频点变化的共模。每次测试和当期校准使用独立扫频轨迹，各测试 κ 的晶格无序也独立。
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  python -B scripts/run.py probe-drift --seed 20261310 --test-devices 64 --test-inputs 24 \
+  --test-kappas 0.5925 0.6975 0.8125 0.9475 --eta 0.25 \
+  --scenarios static mixed_typical mixed_hard --sweep-common-drift 0.03 --sweep-process random_walk \
+  --fit-common-drift linear per_frequency --independent-sweeps --independent-kappa-noise \
+  --output probe_runs/drift_robust/walk25_seed_20261310.json
+```
+
+`--staggered-onsite 0.03` 可在真实晶格中加入拟合模板缺失的交错在位能，同时保存使用正确模型的诊断拟合。[时变漂移与模型失配结果](research/sweep-robustness.md)
 
 ### 噪声和误差的含义
 
