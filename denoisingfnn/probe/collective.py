@@ -1,6 +1,16 @@
 """A collective two-port readout with independently noisy physical dimers."""
 
+from typing import NamedTuple
+
 import numpy as np
+
+
+class CollectiveDevice(NamedTuple):
+    ideal_basis: np.ndarray
+    ideal_readout: np.ndarray
+    noisy_basis: np.ndarray
+    noisy_readout: np.ndarray
+    projection: np.ndarray
 
 
 def collective_device(probe_basis, nominal_readout, first_basis, first_readout_error,
@@ -43,7 +53,7 @@ def collective_device(probe_basis, nominal_readout, first_basis, first_readout_e
         error = (-gap / copies) * link_noise * rng.standard_normal((devices, row.size))
         noisy_readout[:, row, col] += error
         noisy_readout[:, col, row] += error
-    return ideal_basis, ideal_readout, noisy_basis, noisy_readout, projection
+    return CollectiveDevice(ideal_basis, ideal_readout, noisy_basis, noisy_readout, projection)
 
 
 def collective_response(projected, frequencies, readout, projection, probe_hopping):

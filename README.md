@@ -1,44 +1,72 @@
-# DenoisingFNN 的 Chern 探针实验
+# DenoisingFNN
 
-`probe_experiment.py` 在有限能窗内比较固定双探针、由多个探针对组成的集体读出，以及带可训练辅助格点的双探针。三者都以干净 Chern 晶格耦合到理想双探针时的 2×2 格林函数为参考。四个测试参数 κ = 0.625、0.725、0.825、0.925 均位于十个训练参数之间。原有 `train.py` 和 `train_rtd.py` 仍可用于复现哈密顿量重建实验。
+从仓库根目录运行 `python scripts/run.py probe`，可在有限能窗内比较固定双探针、集体读出及带可训练辅助格点的双探针。三者都以干净 Chern 晶格耦合到理想双探针时的 2×2 格林函数为参考。四个测试参数 κ = 0.625、0.725、0.825、0.925 均位于十个训练参数之间。
 
-## 笔记本复现
+## 代码结构
 
-新入口需要 Python 3.10 或更新版本和 NumPy。以下命令复现包含输入在位能误差的本地实验。20 个优化步只用于比较少量辅助耦合参数，使用 CPU 即可。
+| 位置 | 内容 |
+|---|---|
+| [scripts/](scripts/) | 统一任务入口、历史训练配置和探针对照扫描。 |
+| [denoisingfnn/probe/](denoisingfnn/probe/) | NumPy 探针实验。`physics.py` 生成晶格和输入无序并计算投影格林函数，`readout.py` 和 `collective.py` 构造器件与读出，`metrics.py` 计算误差与配对统计，`experiment.py` 组织对照。 |
+| [denoisingfnn/legacy/](denoisingfnn/legacy/) | PyTorch 哈密顿量重建实验，包括模型、数据生成、训练、评估和绘图。 |
+
+## 任务入口
+
+| 命令 | 用途 |
+|---|---|
+| `python scripts/run.py probe --help` | 查看探针实验参数。 |
+| `bash scripts/probe_sweep.sh [输出目录]` | 运行四组探针对照，默认将 JSON 写入仓库的 `probe_runs/`。 |
+| `bash scripts/Train.sh` 或 `bash scripts/Train_rtd.sh` | 使用原有的离线或在线训练配置。 |
+| `python scripts/run.py train --help` 或 `python scripts/run.py train-rtd --help` | 查看历史训练参数，用于自定义配置。 |
+| `python scripts/run.py generate-1d` 或 `python scripts/run.py generate-2d` | 按历史配置生成一维或二维数据。 |
+| `python scripts/run.py evaluate`、`visualize` 或 `reconstruct` | 按对应模块内的配置评估、绘图或重建。 |
+| `python scripts/run.py migrate-dataset` | 执行历史迁移，对指定的旧数据文件原地加一个维度。 |
+
+历史实验使用仓库根目录下的 `datasets/`、`models/` 和 `modelsR/`。启动前请使用已安装 PyTorch 的环境。Bash 脚本默认使用当前环境的 `python`，也可通过 `DENOISINGFNN_PYTHON` 指定解释器。历史训练脚本末尾可附加参数来覆盖配置，例如 `bash scripts/Train.sh --gpu 0`。Notebook 或自定义代码可从 `denoisingfnn.legacy.fnn` 导入 `FNN`，从 `denoisingfnn.legacy.datagen2D` 导入 `Ham`。
+
+从其他目录运行时，给出 `scripts/run.py` 或 Bash 脚本的路径即可。探针的相对 `--output` 路径和扫描脚本显式指定的相对输出目录均以调用处的工作目录为准。
+
+## Chern 探针实验
+
+### 笔记本复现
+
+探针实验需要 Python 3.10 或更新版本和 NumPy。以下命令复现包含输入在位能误差的本地实验。20 个优化步只用于比较少量辅助耦合参数，使用 CPU 即可。
 
 ```bash
 python -m pip install numpy
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
-  python -B probe_experiment.py --seed 20261213 --steps 20 --test-devices 32 \
+  python -B scripts/run.py probe --seed 20261213 --steps 20 --test-devices 32 \
   --test-inputs 24 --frequencies 7 --input-onsite-noise 0.01 \
   --output results/probe_laptop.json
 ```
 
-PowerShell 用户先运行 `$env:OPENBLAS_NUM_THREADS='1'`，然后把 `python -B probe_experiment.py` 及其参数放在一行执行。`--steps 0` 跳过辅助层优化。`--readout-copies 1` 跳过集体读出。`--readout-gap 2` 给非对称读出模式增加能量偏移。默认值为零，此时各探针对通过同一个输入晶格连接。
+PowerShell 用户先运行 `$env:OPENBLAS_NUM_THREADS='1'`，然后把 `python -B scripts/run.py probe` 及其参数放在一行执行。`--steps 0` 跳过辅助层优化。`--readout-copies 1` 跳过集体读出。`--readout-gap 2` 给非对称读出模式增加能量偏移。默认值为零，此时各探针对通过同一个输入晶格连接。
 
-## 服务器上扩大验证
+### 服务器上扩大验证
 
-从仓库根目录执行。下列命令对每种工况使用同一组伪随机种子，以便对比噪声条件。默认格点边长为 10。这个扫描无需 GPU。需要更高统计精度时，可增加 `--test-devices`，并用额外的 `--seed` 重复执行。
+从仓库根目录运行扫描脚本。四种工况使用同一组伪随机种子，以便比较噪声条件。默认格点边长为 10，使用 CPU 即可。
 
 ```bash
-export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
-
-for case in independent gapped common narrower; do
-  extra=()
-  case "$case" in
-    gapped) extra=(--readout-gap 2) ;;
-    common) extra=(--device-common-readout-noise 0.03) ;;
-    narrower) extra=(--eta 0.10) ;;
-  esac
-  python -B probe_experiment.py --seed 20261213 --test-devices 128 \
-    --test-inputs 64 --frequencies 9 --input-onsite-noise 0.01 \
-    "${extra[@]}" --output "probe_runs/${case}.json" || exit 1
-done
+bash scripts/probe_sweep.sh
 ```
 
-`probe_runs/` 中的四份 JSON 足够进行后续分析。增加 `--steps 60 --train-devices 8 --train-inputs 12` 可以同时比较可训练辅助层。运行器先缓存投影到各个探针模式后的输入格林函数，优化时只求小矩阵的逆。测试样本数控制对输入无序的采样，测试器件数控制对固定制造偏差的采样。增大晶格会提高稠密对角化的时间和内存开销。
+`probe_runs/` 中的四份 JSON 可用于后续分析。通过 `python scripts/run.py probe` 自定义单轮实验时，可增加 `--test-devices`，并用额外的 `--seed` 重复执行。增加 `--steps 60 --train-devices 8 --train-inputs 12` 可以同时比较可训练辅助层。运行器先缓存投影到各个探针模式后的输入格林函数，优化时只求小矩阵的逆。测试样本数控制对输入无序的采样，测试器件数控制对固定制造偏差的采样。增大晶格会提高稠密对角化的时间和内存开销。
 
-## 噪声和误差的含义
+### 用已知输入校准读出
+
+以下 CPU 命令在共模在位能偏差的标准差为 0.03 时，比较固定双探针与四对探针的校准效果。
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  python -B scripts/run.py probe --seed 20261213 --test-devices 128 \
+  --test-inputs 64 --frequencies 9 --input-onsite-noise 0.01 \
+  --device-common-readout-noise 0.03 --calibration-inputs 1 \
+  --output probe_runs/calibration/common_one_20261213.json
+```
+
+每台器件在已知 κ = 0.775 上测量两端口响应，使用与四个测试 κ 独立的参考输入无序。器件的制造偏差在校准和测试之间固定。校准用标称与实测的逆格林函数之差拟合一个实标量或一个实对称 2×2 矩阵，将拟合值加到测试响应的逆矩阵上后再求逆。`calibration` 记录两种方案的误差、器件配对结果与拟合偏移。将 `--calibration-inputs` 改为 16，可用同一个已知 κ 下的 16 份独立无序输入做校准。相同种子下，第一份参考输入相同。
+
+### 噪声和误差的含义
 
 每台模拟器件的参数扰动抽取一次，在所有输入、频点和 κ 上保持固定。同一个输入扰动向量用于扫不同的 κ，因此变化量的误差可以直接衡量信号保真度。各种结构共用含噪输入，集体读出的第一份探针对与固定探针共享物理扰动。训练样本与测试样本使用独立种子流。
 

@@ -3,8 +3,8 @@ import numpy as np
 import torch
 import matplotlib.pyplot as plt
 import os, warnings
-from fnn import FNN, RFNN, ComplexMSELoss
-from utils import readinfo, H2G
+from .fnn import FNN, RFNN, ComplexMSELoss
+from .utils import readinfo, H2G
 
 warnings.filterwarnings('ignore')
 os.environ['CUDA_VISIBLE_DEVICES'] = '0'
@@ -39,11 +39,11 @@ def readdata(filename):
 def recover(path):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if dim == 1:
-        from datagen1D import Ham, Hams, Noise
+        from .datagen1D import Ham, Hams, Noise
         Ht = Hams(torch.tensor([2]), (math.sqrt(5) - 1) / 2, L).to(device)   # (M, 1, size, size)
         noises = Noise(L, amount, ntype, data.endswith('normal'), strength)  # (amount, 1, 1, size, size)
     else:
-        from datagen2D import Ham, Hams, Noise
+        from .datagen2D import Ham, Hams, Noise
         Ht = Hams(torch.tensor([0.75]), L).to(device)                        # (M, 1, size, size)
         noises = Noise(L, amount, ntype, data.endswith('normal'), strength)  # (amount, 1, 1, size, size)
     noises = noises.to(device)                                               # (amount, 1, 1, size, size)

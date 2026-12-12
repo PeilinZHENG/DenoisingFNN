@@ -95,3 +95,16 @@ def noisy_inputs(kappas, lattice_size, samples, nn_noise, nnn_noise, rng, onsite
         diagonal = np.arange(sites)
         matrices[:, :, diagonal, diagonal] = onsite_noise * rng.standard_normal((samples, 1, sites))
     return matrices
+
+
+def project_resolvent(eigensystem, frequencies, bases):
+    """Cache B†(zI−H)⁻¹B for each device, input realization and κ."""
+    eigenvalues, eigenvectors = eigensystem
+    resolvent = 1 / (frequencies[:, None] - eigenvalues[..., None, :])
+    adjoint = eigenvectors.conj().swapaxes(-1, -2)
+    ports = bases.shape[-1]
+    projected = np.empty((len(bases), *resolvent.shape[:-1], ports, ports), dtype=resolvent.dtype)
+    for index, basis in enumerate(bases):
+        overlap = (adjoint @ basis)[..., None, :, :]
+        projected[index] = overlap.conj().swapaxes(-1, -2) @ (resolvent[..., None] * overlap)
+    return projected

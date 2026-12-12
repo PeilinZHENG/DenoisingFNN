@@ -2,7 +2,7 @@ import time
 import torch
 import torch.multiprocessing as mp
 from functools import partial
-from utils import mymkdir, sample
+from .utils import mymkdir, sample
 
 
 def pbc(x, L):

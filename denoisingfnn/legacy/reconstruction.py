@@ -1,6 +1,6 @@
 from torch import nn
-from utils import *
-from fnn import FNN, RFNN, ComplexMSELoss
+from .utils import *
+from .fnn import FNN, RFNN, ComplexMSELoss
 
 threads = 8
 os.environ['CUDA_VISIBLE_DEVICES'] = '0'
@@ -47,10 +47,10 @@ seed = 0
 epochs = 1001
 
 if dim == 1:
-    from datagen1D import Ham
+    from .datagen1D import Ham
     Ht_para = (2, (math.sqrt(5) - 1) / 2)
 else:
-    from datagen2D import Ham
+    from .datagen2D import Ham
     Ht_para = (0.75,)
 
 
